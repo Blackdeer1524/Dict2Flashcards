@@ -1,8 +1,17 @@
 """Qt bulk audio download dialog."""
+
 from pathlib import Path
 
 from PySide6.QtCore import QTimer, Signal
-from PySide6.QtWidgets import QCheckBox, QDialog, QLabel, QMessageBox, QProgressBar, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QDialog,
+    QLabel,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+)
 
 from .decks import SavedDataDeck as S
 from ..ui.media import atomic_audio
@@ -13,7 +22,12 @@ class AudioDownloader(QDialog):
 
     def __init__(self, parent, jobs, lang_pack, config, temp_dir):
         super().__init__(parent)
-        self.jobs, self.lang, self.config, self.temp_dir = jobs, lang_pack, config, Path(temp_dir)
+        self.jobs, self.lang, self.config, self.temp_dir = (
+            jobs,
+            lang_pack,
+            config,
+            Path(temp_dir),
+        )
         self.setWindowTitle(lang_pack.audio_downloader_title)
         self.setModal(True)
         self.resize(450, 140)
@@ -31,7 +45,9 @@ class AudioDownloader(QDialog):
         self._completed = False
 
     @staticmethod
-    def fetch_audio(url, save_path, headers=None, timeout=5, exception_action=lambda exc: None):
+    def fetch_audio(
+        url, save_path, headers=None, timeout=5, exception_action=lambda exc: None
+    ):
         try:
             atomic_audio("web", url, save_path, timeout)
             return True
@@ -40,8 +56,13 @@ class AudioDownloader(QDialog):
             return False
 
     def download_audio(self, audio_links_list):
-        self.records = [record for item in audio_links_list
-                        for record in zip(item[S.AUDIO_SRCS_TYPE], item[S.AUDIO_SRCS], item[S.AUDIO_SAVING_PATHS])]
+        self.records = [
+            record
+            for item in audio_links_list
+            for record in zip(
+                item[S.AUDIO_SRCS_TYPE], item[S.AUDIO_SRCS], item[S.AUDIO_SAVING_PATHS]
+            )
+        ]
         self.total = len(self.records)
         self.show()
         QTimer.singleShot(0, self._next)
@@ -74,10 +95,20 @@ class AudioDownloader(QDialog):
             overwrite = self.policy
             if overwrite is None:
                 box = QMessageBox(self)
-                box.setText(self.lang.audio_downloader_file_exists_message.format(destination))
-                box.addButton(self.lang.audio_downloader_skip_encounter_button_text, QMessageBox.ButtonRole.RejectRole)
-                replace = box.addButton(self.lang.audio_downloader_rewrite_encounter_button_text, QMessageBox.ButtonRole.AcceptRole)
-                all_files = QCheckBox(self.lang.audio_downloader_apply_to_all_button_text)
+                box.setText(
+                    self.lang.audio_downloader_file_exists_message.format(destination)
+                )
+                box.addButton(
+                    self.lang.audio_downloader_skip_encounter_button_text,
+                    QMessageBox.ButtonRole.RejectRole,
+                )
+                replace = box.addButton(
+                    self.lang.audio_downloader_rewrite_encounter_button_text,
+                    QMessageBox.ButtonRole.AcceptRole,
+                )
+                all_files = QCheckBox(
+                    self.lang.audio_downloader_apply_to_all_button_text
+                )
                 box.setCheckBox(all_files)
                 box.exec()
                 overwrite = box.clickedButton() is replace
@@ -88,15 +119,24 @@ class AudioDownloader(QDialog):
                 return
         self.running = True
         cache = self.temp_dir / Path(destination).name
+
         def done(_):
             self.running = False
             self.progress.setValue(round(self.index / max(self.total, 1) * 100))
             delay = self.config["request_delay"] if source_type == "web" else 0
             QTimer.singleShot(0 if self.cancelled else max(0, delay), self._next)
+
         def failed(message):
             self.errors.append(f"{destination}: {message}")
             done(None)
-        self.jobs.submit(lambda: atomic_audio(source_type, source, destination, self.config["timeout"], cache), done, failed)
+
+        self.jobs.submit(
+            lambda: atomic_audio(
+                source_type, source, destination, self.config["timeout"], cache
+            ),
+            done,
+            failed,
+        )
 
     def reject(self):
         self.cancelled = True

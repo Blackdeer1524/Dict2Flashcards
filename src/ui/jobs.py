@@ -1,4 +1,5 @@
 """Qt workers with GUI-thread delivery and optional serialized execution."""
+
 import itertools
 import traceback
 

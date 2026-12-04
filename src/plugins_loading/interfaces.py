@@ -3,7 +3,12 @@ from typing import Callable, Protocol, TypeVar, runtime_checkable
 from ..app_utils.decks import CardStatus, SavedDataDeck
 from ..plugins_management.config_management import LoadableConfig
 from ..consts import CardFormat
-from ..plugins_management.parsers_return_types import AUDIO_SCRAPPER_RETURN_T, IMAGE_SCRAPPER_RETURN_T, SENTENCE_SCRAPPER_RETURN_T
+from ..plugins_management.parsers_return_types import (
+    AUDIO_SCRAPPER_RETURN_T,
+    IMAGE_SCRAPPER_RETURN_T,
+    SENTENCE_SCRAPPER_RETURN_T,
+)
+
 
 @runtime_checkable
 class LanguagePackageInterface(Protocol):
@@ -224,18 +229,19 @@ class ThemeInterface(Protocol):
 
 ERROR_MESSAGE_T = str
 
+
 @runtime_checkable
 class WebWordParserInterface(Protocol):
     SCHEME_DOCS: str
     config: LoadableConfig
 
     @staticmethod
-    def define(query: str) -> tuple[list[CardFormat], ERROR_MESSAGE_T]:
-        ...
+    def define(query: str) -> tuple[list[CardFormat], ERROR_MESSAGE_T]: ...
 
 
 WORD_T = str
 DICTIONARY_T = TypeVar("DICTIONARY_T")
+
 
 @runtime_checkable
 class LocalWordParserInterface(Protocol):
@@ -244,8 +250,9 @@ class LocalWordParserInterface(Protocol):
     DICTIONARY_NAME: str
 
     @staticmethod
-    def define(query: str, dictionary: DICTIONARY_T) -> tuple[list[CardFormat], ERROR_MESSAGE_T]:
-        ...
+    def define(
+        query: str, dictionary: DICTIONARY_T
+    ) -> tuple[list[CardFormat], ERROR_MESSAGE_T]: ...
 
 
 @runtime_checkable
@@ -253,8 +260,7 @@ class WebSentenceParserInterface(Protocol):
     config: LoadableConfig
 
     @staticmethod
-    def get(word: str, card_data: dict) -> SENTENCE_SCRAPPER_RETURN_T:
-        ...
+    def get(word: str, card_data: dict) -> SENTENCE_SCRAPPER_RETURN_T: ...
 
 
 @runtime_checkable
@@ -262,8 +268,7 @@ class ImageParserInterface(Protocol):
     config: LoadableConfig
 
     @staticmethod
-    def get(word: str) -> IMAGE_SCRAPPER_RETURN_T:
-        ...
+    def get(word: str) -> IMAGE_SCRAPPER_RETURN_T: ...
 
 
 @runtime_checkable
@@ -272,8 +277,7 @@ class LocalAudioGetterInterface(Protocol):
     AUDIO_FOLDER: str
 
     @staticmethod
-    def get(word: str, card_data: dict) -> AUDIO_SCRAPPER_RETURN_T:
-        ...
+    def get(word: str, card_data: dict) -> AUDIO_SCRAPPER_RETURN_T: ...
 
 
 @runtime_checkable
@@ -281,37 +285,29 @@ class WebAudioGetterInterface(Protocol):
     config: LoadableConfig
 
     @staticmethod
-    def get(word: str, card_data: dict) -> AUDIO_SCRAPPER_RETURN_T:
-        ...
+    def get(word: str, card_data: dict) -> AUDIO_SCRAPPER_RETURN_T: ...
 
 
 @runtime_checkable
 class CardProcessorInterface(Protocol):
     @staticmethod
-    def get_save_image_name(word: str,
-                            image_source: str,
-                            image_parser_name: str,
-                            card_data: dict) -> str:
-        ...
+    def get_save_image_name(
+        word: str, image_source: str, image_parser_name: str, card_data: dict
+    ) -> str: ...
 
     @staticmethod
-    def get_card_image_name(saved_image_path: str) -> str:
-        ...
+    def get_card_image_name(saved_image_path: str) -> str: ...
 
     @staticmethod
-    def get_save_audio_name(word: str,
-                            audio_provider: str,
-                            uniqueness_postfix: str,
-                            card_data: dict) -> str:
-        ...
+    def get_save_audio_name(
+        word: str, audio_provider: str, uniqueness_postfix: str, card_data: dict
+    ) -> str: ...
 
     @staticmethod
-    def get_card_audio_name(saved_audio_path: str) -> str:
-        ...
+    def get_card_audio_name(saved_audio_path: str) -> str: ...
 
     @staticmethod
-    def process_card(card: dict) -> None:
-        ...
+    def process_card(card: dict) -> None: ...
 
 
 @runtime_checkable
@@ -319,9 +315,10 @@ class DeckSavingFormatInterface(Protocol):
     config: LoadableConfig
 
     @staticmethod
-    def save(deck: SavedDataDeck,
-             saving_card_status: CardStatus,
-             saving_path: str,
-             image_names_wrapper: Callable[[str], str],
-             audio_names_wrapper: Callable[[str], str]):
-        ...
+    def save(
+        deck: SavedDataDeck,
+        saving_card_status: CardStatus,
+        saving_path: str,
+        image_names_wrapper: Callable[[str], str],
+        audio_names_wrapper: Callable[[str], str],
+    ): ...

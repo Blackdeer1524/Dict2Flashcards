@@ -74,6 +74,9 @@ To run regression tests without a display:
 QT_QPA_PLATFORM=offscreen uv run pytest
 ```
 
+Format all Python files with `uv run ruff format .`, or check formatting with
+`uv run ruff format --check --output-format concise .`.
+
 On Windows, set `QT_QPA_PLATFORM=offscreen` in the environment before running
 `uv run pytest`. The query-language checks can also run with
 `uv run python -m src.app_utils.query_language.test_query_lang`.
@@ -365,6 +368,19 @@ To create a language package, create a python file inside **./src/plugins/langua
   **./src/plugins_loading/interfaces.LanguagePackageInterface** class
  
 # [Query language documentation](#structure)
+
+Queries compile through `Tokenizer` → `Parser` → immutable expression nodes.
+`get_card_filter(expression)` remains the application entry point and returns a
+callable that evaluates a card. Syntax errors include a column and source marker.
+Comparison operators also work without surrounding spaces, and numeric literals
+and `d_$` keys support fractional values. Quoted tokens denote field names (or
+regex patterns on the left of `in`), as before.
+
+Precedence, from highest to lowest: field paths, method calls and regex `in`;
+`not`; comparisons; `and`; `or`. Use parentheses to override it. Vector operations
+retain the original Cartesian-product behavior, including when a method supplies
+an iterator.
+
 ```
 Field queries:
     field_1[subfield_1][subfield_2]...[subfield_n]

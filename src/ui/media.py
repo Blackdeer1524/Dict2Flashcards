@@ -1,4 +1,5 @@
 """Worker-side media I/O, without widgets or GUI-thread callbacks."""
+
 import os
 import shutil
 import tempfile
@@ -13,7 +14,7 @@ HEADERS = {"User-Agent": "Mozilla/5.0"}
 def fetch_bytes(url, timeout, retries=0):
     for attempt in range(max(0, retries) + 1):
         try:
-            response = requests.get(url, headers=HEADERS, timeout=max(.1, timeout))
+            response = requests.get(url, headers=HEADERS, timeout=max(0.1, timeout))
             response.raise_for_status()
             return response.content
         except requests.Timeout:
@@ -45,8 +46,12 @@ def scaled_image(image, width=None, height=None):
     width = max(1, width) if width else image.width()
     height = max(1, height) if height else image.height()
     if image.width() > width or image.height() > height:
-        return image.scaled(width, height, Qt.AspectRatioMode.KeepAspectRatio,
-                            Qt.TransformationMode.SmoothTransformation)
+        return image.scaled(
+            width,
+            height,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
     return image
 
 
@@ -58,8 +63,12 @@ def save_images(images, name_for_source, directory, width=None, height=None):
             destination = Path(directory) / name_for_source(source)
             destination.parent.mkdir(parents=True, exist_ok=True)
             if destination in staged:
-                raise ValueError(f"Image plugin returned the same filename twice: {destination.name}")
-            fd, temporary = tempfile.mkstemp(dir=destination.parent, suffix=destination.suffix)
+                raise ValueError(
+                    f"Image plugin returned the same filename twice: {destination.name}"
+                )
+            fd, temporary = tempfile.mkstemp(
+                dir=destination.parent, suffix=destination.suffix
+            )
             os.close(fd)
             staged[destination] = Path(temporary)
             image = scaled_image(image, width, height)
@@ -67,7 +76,9 @@ def save_images(images, name_for_source, directory, width=None, height=None):
                 raise OSError(f"Could not save image: {destination}")
         for destination in staged:
             if destination.exists():
-                fd, backup = tempfile.mkstemp(dir=destination.parent, prefix=".image-backup-")
+                fd, backup = tempfile.mkstemp(
+                    dir=destination.parent, prefix=".image-backup-"
+                )
                 os.close(fd)
                 shutil.copyfile(destination, backup)
                 backups[destination] = Path(backup)

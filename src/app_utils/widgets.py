@@ -1,4 +1,5 @@
 """Small native Qt widgets shared by application dialogs."""
+
 from PySide6.QtWidgets import QLineEdit, QPlainTextEdit, QScrollArea
 
 

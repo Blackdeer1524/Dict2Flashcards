@@ -95,7 +95,9 @@ save_files_message = "Files were saved"
 
 # word definition
 card_insertion_limit_exceed_title = "Found too many cards"
-card_insertion_limit_exceed_message = "Found too many cards. Are you sure you want to add {} cards?"
+card_insertion_limit_exceed_message = (
+    "Found too many cards. Are you sure you want to add {} cards?"
+)
 
 # help
 buttons_hotkeys_help_message = """
@@ -131,8 +133,7 @@ sentences_field_help = "sentences (list[str])"
 img_links_field_help = "image links (list[str])"
 audio_links_field_help = "audio links (list[str])"
 dict_tags_field_help = "tags (dict)"
-query_language_docs = \
-"""
+query_language_docs = """
 Field queries:
     field_1[subfield_1][subfield_2]...[subfield_n]
     returns None if filed(subfield) wasn't found
@@ -444,7 +445,9 @@ play_audio_local_audio_not_found_message = "Local audio not found"
 play_audio_no_audio_source_found_message = "No audio source found"
 
 # request anki
-request_anki_connection_error_message = "Make sure Anki is open and AnkiConnect addon is installed"
+request_anki_connection_error_message = (
+    "Make sure Anki is open and AnkiConnect addon is installed"
+)
 request_anki_general_request_error_message_prefix = "Error log"
 
 # audio downloader

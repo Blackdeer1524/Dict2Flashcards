@@ -1,4 +1,5 @@
 """Shared, UI-free helpers for the bundled image-search plugins."""
+
 import json
 import re
 from urllib.parse import urlsplit
@@ -37,7 +38,7 @@ def json_payloads(soup):
         if "AF_initDataCallback" in text:
             for match in re.finditer(r"\bdata\s*:\s*", text):
                 try:
-                    value, _ = decoder.raw_decode(text[match.end():])
+                    value, _ = decoder.raw_decode(text[match.end() :])
                 except ValueError:
                     continue
                 yield value
@@ -61,7 +62,7 @@ def batches(urls):
     while position < len(urls):
         if not isinstance(size, int) or size <= 0:
             raise ValueError("Image batch size must be a positive integer")
-        batch = urls[position:position + size]
+        batch = urls[position : position + size]
         position += len(batch)
         if position == len(urls):
             return batch, ""

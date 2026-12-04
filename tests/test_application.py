@@ -42,17 +42,21 @@ def test_empty_sentence_uses_word_and_bury(window):
 
 def test_stale_sentence_result_is_discarded(window, qtbot):
     entered, release = threading.Event(), threading.Event()
+
     def blocked(word):
         entered.set()
         release.wait(5)
         return ["stale sentence"]
+
     window.plugins.sentence_action = blocked
     window.editor.load_sentences()
     qtbot.waitUntil(entered.is_set)
     window.navigate(1)
     release.set()
     qtbot.waitUntil(lambda: not window.jobs.busy)
-    assert all(text.toPlainText() != "stale sentence" for _, text in window.editor.sentences)
+    assert all(
+        text.toPlainText() != "stale sentence" for _, text in window.editor.sentences
+    )
     assert window.editor.fetch_sentences.isEnabled()
 
 
@@ -64,28 +68,53 @@ def test_lookup_and_exports(window, qtbot):
     window.save_and_refresh()
     window.save_files(notify=False)
     qtbot.waitUntil(lambda: not window.jobs.busy)
-    assert {name for name, *_ in window.plugins.exports} == {"anki_package", "json_deck_audio", "json_deck_cards"}
+    assert {name for name, *_ in window.plugins.exports} == {
+        "anki_package",
+        "json_deck_audio",
+        "json_deck_cards",
+    }
 
 
 def test_audio_policies_and_saved_edit_missing_metadata(window):
     session = window.session
     dictionary = [("web", "dictionary", "d.mp3")]
     external = [("web", "external1", "e1.mp3"), ("local", "external2", "e2.mp3")]
-    expected = {"off": [], "first_default_audio": dictionary, "all_default_audios": dictionary,
-                "first_available_audio": dictionary, "first_available_audio_source": dictionary,
-                "all": dictionary + external}
+    expected = {
+        "off": [],
+        "first_default_audio": dictionary,
+        "all_default_audios": dictionary,
+        "first_available_audio": dictionary,
+        "first_available_audio_source": dictionary,
+        "all": dictionary + external,
+    }
     for mode, records in expected.items():
         session.config["app"]["audio_autochoose_mode"] = mode
-        assert session.choose_audio({}, [], [(True, dictionary), (False, external)]) == records
+        assert (
+            session.choose_audio({}, [], [(True, dictionary), (False, external)])
+            == records
+        )
         assert session.choose_audio({}, external, []) == external
     session.commit(CardStatus.ADD, {"word": "bare", "examples": ["sentence"]})
-    session.replace_saved(0, {"word": "edited", "examples": ["sentence"],
-                              "additional": {"audio_data": {"audio_src": ["a"], "audio_src_type": ["local"], "audio_saving_paths": ["b"]}}})
+    session.replace_saved(
+        0,
+        {
+            "word": "edited",
+            "examples": ["sentence"],
+            "additional": {
+                "audio_data": {
+                    "audio_src": ["a"],
+                    "audio_src_type": ["local"],
+                    "audio_saving_paths": ["b"],
+                }
+            },
+        },
+    )
     assert session.saved[0][S.ADDITIONAL_DATA][S.AUDIO_DATA][S.AUDIO_SRCS] == ["a"]
 
 
 def test_saved_browser_clears_tags_and_keeps_custom_data(window, qtbot):
     from src.ui.dialogs import SavedBrowser
+
     data = window.editor.collect()
     data[S.ADDITIONAL_DATA][S.USER_TAGS] = "old"
     window.session.commit(CardStatus.ADD, data)
@@ -101,6 +130,7 @@ def test_saved_browser_clears_tags_and_keeps_custom_data(window, qtbot):
 def test_save_failure_keeps_window_open(window, qtbot, monkeypatch):
     def fail():
         raise OSError("disk full")
+
     monkeypatch.setattr(window.session, "save", fail)
     window._closing = True
     window.save_files(notify=False)
@@ -126,6 +156,7 @@ def test_bad_deck_does_not_replace_session(window, tmp_path):
     path.write_text("broken JSON")
     original = window.session.deck
     import pytest
+
     with pytest.raises(ValueError):
         window.session.open_deck(path)
     assert window.session.deck is original
@@ -135,25 +166,37 @@ def test_navigation_shortcuts_work_while_editing(window, qtbot, qapp):
     window.activateWindow()
     window.editor.word.setFocus()
     qapp.processEvents()
-    qtbot.keyClick(window.editor.word, Qt.Key.Key_D, Qt.KeyboardModifier.ControlModifier)
+    qtbot.keyClick(
+        window.editor.word, Qt.Key.Key_D, Qt.KeyboardModifier.ControlModifier
+    )
     assert window.editor.word.text() == "second"
     window.editor.word.insert(" edited")
-    qtbot.keyClick(window.editor.word, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    qtbot.keyClick(
+        window.editor.word, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier
+    )
     assert window.editor.word.text() == "first"
 
 
 def test_automatic_audio_error_is_visible_and_manual_fetch_retries(window, qtbot):
     from conftest import MemoryConfig
     from src.consts import ParserType
-    from src.plugins_loading.wrappers import BatchGeneratorWrapper, ExternalDataGenerator
+    from src.plugins_loading.wrappers import (
+        BatchGeneratorWrapper,
+        ExternalDataGenerator,
+    )
+
     calls = []
+
     def generate(word, card_data):
         calls.append(word)
         if len(calls) == 1:
             return [], "Forvo denied the request (HTTP 403)"
         yield
         return [("https://example.test/recovered.mp3", "recovered")], ""
-    plugin = BatchGeneratorWrapper(ParserType.web, "forvo", MemoryConfig({}, ""), generate)
+
+    plugin = BatchGeneratorWrapper(
+        ParserType.web, "forvo", MemoryConfig({}, ""), generate
+    )
     window.editor.generators["audio"] = ExternalDataGenerator(plugin)
     window.editor.load_audio(silent=True)
     qtbot.waitUntil(lambda: not window.jobs.busy)

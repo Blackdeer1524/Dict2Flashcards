@@ -18,9 +18,9 @@ tags: {
 
 _CONFIG_DOCS = """
 audio region
-    Audio region 
+    Audio region
     type: string
-    valid values: either of ["uk", "us"] 
+    valid values: either of ["uk", "us"]
 
 bilingual variation
     Type of bilingual dictionary. "" specifies monolingual dictionary
@@ -50,7 +50,7 @@ bilingual variation
         "turkish",
         "ukrainian",
         "vietnamese",
-    ] 
+    ]
 
 timeout
     Request timeout in seconds
@@ -58,42 +58,46 @@ timeout
     default value: 1
 """
 
-_CONF_VALIDATION_SCHEME = \
-    {   
-        "bilingual variation": ("", [str], [
-                "",
-                "dutch",
-                "french",
-                "german",
-                "indonesian",
-                "italian",
-                "japanese",
-                "norwegian",
-                "polish",
-                "portuguese",
-                "spanish",
-                "arabic",
-                "catalan",
-                "chinese-simplified",
-                "chinese-traditional",
-                "czech",
-                "danish",
-                "korean",
-                "malay",
-                "russian",
-                "thai",
-                "turkish",
-                "ukrainian",
-                "vietnamese",
-        ]),
-        "audio region": ("us", [str], ["us", "uk"]),
-        "timeout": (1, [int, float], [])
-    }
+_CONF_VALIDATION_SCHEME = {
+    "bilingual variation": (
+        "",
+        [str],
+        [
+            "",
+            "dutch",
+            "french",
+            "german",
+            "indonesian",
+            "italian",
+            "japanese",
+            "norwegian",
+            "polish",
+            "portuguese",
+            "spanish",
+            "arabic",
+            "catalan",
+            "chinese-simplified",
+            "chinese-traditional",
+            "czech",
+            "danish",
+            "korean",
+            "malay",
+            "russian",
+            "thai",
+            "turkish",
+            "ukrainian",
+            "vietnamese",
+        ],
+    ),
+    "audio region": ("us", [str], ["us", "uk"]),
+    "timeout": (1, [int, float], []),
+}
 
 config = config_management.LoadableConfig(
     config_location=os.path.dirname(__file__),
     validation_scheme=_CONF_VALIDATION_SCHEME,
-    docs=_CONFIG_DOCS)
+    docs=_CONFIG_DOCS,
+)
 
 
 def translate(definitons_data: RESULT_FORMAT) -> list[consts.CardFormat]:
@@ -101,28 +105,41 @@ def translate(definitons_data: RESULT_FORMAT) -> list[consts.CardFormat]:
     word_list = []
 
     for word, pos_lists in definitons_data.items():
-        for pos_data in pos_lists: 
+        for pos_data in pos_lists:
             pos = pos_data["POS"]
             pos_fields = pos_data["data"]
 
-            for definition, definition_translation, examples, domain, level, \
-                region, usage, image, alt_terms, irreg_forms, region_audio_links \
-                    in zip(pos_fields["definitions"],
-                        pos_fields["definitions_translations"],
-                        pos_fields["examples"],
-                        pos_fields["domains"],
-                        pos_fields["levels"],
-                        pos_fields["regions"],
-                        pos_fields["usages"],
-                        pos_fields["image_links"],
-                        pos_fields["alt_terms"],
-                        pos_fields["irregular_forms"],
-                        pos_fields[audio_region_field]):  # type: ignore
-
+            for (
+                definition,
+                definition_translation,
+                examples,
+                domain,
+                level,
+                region,
+                usage,
+                image,
+                alt_terms,
+                irreg_forms,
+                region_audio_links,
+            ) in zip(
+                pos_fields["definitions"],
+                pos_fields["definitions_translations"],
+                pos_fields["examples"],
+                pos_fields["domains"],
+                pos_fields["levels"],
+                pos_fields["regions"],
+                pos_fields["usages"],
+                pos_fields["image_links"],
+                pos_fields["alt_terms"],
+                pos_fields["irregular_forms"],
+                pos_fields[audio_region_field],
+            ):  # type: ignore
                 current_word_dict: consts.CardFormat = {
                     "word": word.strip(),
                     "special": irreg_forms + alt_terms,
-                    "definition": f"{definition_translation}\n{definition}" if definition_translation else definition,
+                    "definition": f"{definition_translation}\n{definition}"
+                    if definition_translation
+                    else definition,
                     "examples": examples,
                     "audio_links": region_audio_links,
                     "image_links": [image] if image else [],
@@ -130,8 +147,8 @@ def translate(definitons_data: RESULT_FORMAT) -> list[consts.CardFormat]:
                         "domain": domain,
                         "region": region,
                         "usage": usage,
-                        "pos": pos
-                    }
+                        "pos": pos,
+                    },
                 }
                 if level:
                     current_word_dict["tags"]["level"] = level
@@ -141,9 +158,11 @@ def translate(definitons_data: RESULT_FORMAT) -> list[consts.CardFormat]:
 
 
 def define(word: str) -> tuple[list[consts.CardFormat], str]:
-    definitions, error = _define(word=app_utils.string_utils.remove_special_chars(word, 
-                                                                                  " ", 
-                                                                                  '№!"#%\'()*,./:;<>?@[\\]^_`{|}~'),  # $ & + - =
-                                 bilingual_vairation=config["bilingual variation"],
-                                 timeout=config["timeout"])
+    definitions, error = _define(
+        word=app_utils.string_utils.remove_special_chars(
+            word, " ", "№!\"#%'()*,./:;<>?@[\\]^_`{|}~"
+        ),  # $ & + - =
+        bilingual_vairation=config["bilingual variation"],
+        timeout=config["timeout"],
+    )
     return translate(definitions), error

@@ -1,4 +1,5 @@
 """Application state and plugin orchestration, independent of Qt widgets."""
+
 import copy
 import json
 import os
@@ -13,8 +14,12 @@ from .consts.paths import HISTORY_FILE_PATH
 from .plugins_loading.wrappers import ExternalDataGenerator
 
 
-CHAIN_KEYS = {"word": "word_parsers", "sentence": "sentence_parsers",
-              "image": "image_parsers", "audio": "audio_getters"}
+CHAIN_KEYS = {
+    "word": "word_parsers",
+    "sentence": "sentence_parsers",
+    "image": "image_parsers",
+    "audio": "audio_getters",
+}
 
 
 class Session:
@@ -30,24 +35,36 @@ class Session:
 
     def parser_names(self, kind):
         collections = {
-            "word": [(ParserType.web, self.plugins.web_word_parsers),
-                     (ParserType.local, self.plugins.local_word_parsers)],
+            "word": [
+                (ParserType.web, self.plugins.web_word_parsers),
+                (ParserType.local, self.plugins.local_word_parsers),
+            ],
             "sentence": [(ParserType.web, self.plugins.web_sent_parsers)],
             "image": [(ParserType.web, self.plugins.web_image_parsers)],
-            "audio": [(ParserType.web, self.plugins.web_audio_getters),
-                      (ParserType.local, self.plugins.local_audio_getters)],
+            "audio": [
+                (ParserType.web, self.plugins.web_audio_getters),
+                (ParserType.local, self.plugins.local_audio_getters),
+            ],
         }
-        names = [TypedParserName(t, name).full_name for t, collection in collections[kind]
-                 for name in collection.loaded]
-        names += [TypedParserName(ParserType.chain, name).full_name
-                  for name in self.chains[CHAIN_KEYS[kind]]]
+        names = [
+            TypedParserName(t, name).full_name
+            for t, collection in collections[kind]
+            for name in collection.loaded
+        ]
+        names += [
+            TypedParserName(ParserType.chain, name).full_name
+            for name in self.chains[CHAIN_KEYS[kind]]
+        ]
         return (["default"] if kind == "audio" else []) + names
 
     def reset_generators(self):
         for kind in CHAIN_KEYS:
             item = self.config["scrappers"][kind]
-            full_name = ("default" if kind == "audio" and (not item["name"] or item["type"] == "default")
-                         else TypedParserName(ParserType(item["type"]), item["name"]).full_name)
+            full_name = (
+                "default"
+                if kind == "audio" and (not item["name"] or item["type"] == "default")
+                else TypedParserName(ParserType(item["type"]), item["name"]).full_name
+            )
             names = self.parser_names(kind)
             if not names:
                 raise ValueError(f"No usable {kind} plugins are installed")
@@ -59,10 +76,19 @@ class Session:
             self.config["scrappers"][kind].update(type="default", name="")
             return
         info = TypedParserName.split_full_name(name)
-        getter = getattr(self.plugins, {"word": "get_card_generator", "sentence": "get_sentence_parser",
-                                        "image": "get_image_parser", "audio": "get_audio_getter"}[kind])
+        getter = getattr(
+            self.plugins,
+            {
+                "word": "get_card_generator",
+                "sentence": "get_sentence_parser",
+                "image": "get_image_parser",
+                "audio": "get_audio_getter",
+            }[kind],
+        )
         generator = getter(parser_info=info, chain_data=self.chains[CHAIN_KEYS[kind]])
-        self.generators[kind] = generator if kind == "word" else ExternalDataGenerator(generator)
+        self.generators[kind] = (
+            generator if kind == "word" else ExternalDataGenerator(generator)
+        )
         self.config["scrappers"][kind].update(type=str(info.parser_t), name=info.name)
         if kind == "word" and hasattr(self, "deck"):
             self.deck.update_card_generator(generator)
@@ -112,8 +138,10 @@ class Session:
             info = result.parser_info
             name = info.full_name
             if self.generators["word"].parser_info.parser_t == ParserType.chain:
-                name = TypedParserName(info.parser_t,
-                                      self.generators["word"].parser_info.full_name + info.name).full_name
+                name = TypedParserName(
+                    info.parser_t,
+                    self.generators["word"].parser_info.full_name + info.name,
+                ).full_name
             pairs.extend((name, card) for card in result.result)
         if not pairs:
             return False
@@ -128,8 +156,14 @@ class Session:
         return generator.get(batch_size=batch, **arguments) or []
 
     def audio_record(self, word, data, info, source):
-        name = self.processor.get_save_audio_name(word, info.full_name, str(abs(hash(source)))[:8], data)
-        return (str(info.parser_t), source, os.path.join(self.config["directories"]["media_dir"], name))
+        name = self.processor.get_save_audio_name(
+            word, info.full_name, str(abs(hash(source)))[:8], data
+        )
+        return (
+            str(info.parser_t),
+            source,
+            os.path.join(self.config["directories"]["media_dir"], name),
+        )
 
     def choose_audio(self, data, explicit, groups):
         """Return (source type, source, destination) tuples for the configured policy."""
@@ -138,7 +172,9 @@ class Session:
         mode = self.config["app"]["audio_autochoose_mode"]
         if mode == "off":
             return []
-        dictionary = [record for default, records in groups if default for record in records]
+        dictionary = [
+            record for default, records in groups if default for record in records
+        ]
         if mode == "first_default_audio":
             return dictionary[:1]
         if mode == "all_default_audios":
@@ -153,21 +189,38 @@ class Session:
     def replace_saved(self, index, data):
         card = copy.deepcopy(data)
         additional = card.pop(SavedDataDeck.ADDITIONAL_DATA, {})
-        self.saved._data[index] = FrozenDict({SavedDataDeck.CARD_STATUS: CardStatus.ADD,
-                                              SavedDataDeck.CARD_DATA: Card(card),
-                                              SavedDataDeck.ADDITIONAL_DATA: additional})
+        self.saved._data[index] = FrozenDict(
+            {
+                SavedDataDeck.CARD_STATUS: CardStatus.ADD,
+                SavedDataDeck.CARD_DATA: Card(card),
+                SavedDataDeck.ADDITIONAL_DATA: additional,
+            }
+        )
 
     def save(self):
-        self.history[self.config["directories"]["last_open_file"]] = self.deck.get_pointer_position() - 1
+        self.history[self.config["directories"]["last_open_file"]] = (
+            self.deck.get_pointer_position() - 1
+        )
         self.config.save()
         self.chains.save()
-        HISTORY_FILE_PATH.write_text(json.dumps(self.history, indent=4), encoding="utf-8")
+        HISTORY_FILE_PATH.write_text(
+            json.dumps(self.history, indent=4), encoding="utf-8"
+        )
         self.deck.save()
         deck_name = Path(self.config["directories"]["last_open_file"]).stem
-        base = str(Path(self.config["directories"]["last_save_dir"]) / f"{deck_name} {self.stamp}")
-        for name, status, suffix in [(self.config["deck"]["saving_format"], CardStatus.ADD, ""),
-                                      ("json_deck_audio", CardStatus.ADD, " audios"),
-                                      ("json_deck_cards", CardStatus.BURY, " buried")]:
+        base = str(
+            Path(self.config["directories"]["last_save_dir"])
+            / f"{deck_name} {self.stamp}"
+        )
+        for name, status, suffix in [
+            (self.config["deck"]["saving_format"], CardStatus.ADD, ""),
+            ("json_deck_audio", CardStatus.ADD, " audios"),
+            ("json_deck_cards", CardStatus.BURY, " buried"),
+        ]:
             self.plugins.get_deck_saving_formats(name).save(
-                self.saved, status, base + suffix, self.processor.get_card_image_name,
-                self.processor.get_card_audio_name)
+                self.saved,
+                status,
+                base + suffix,
+                self.processor.get_card_image_name,
+                self.processor.get_card_audio_name,
+            )

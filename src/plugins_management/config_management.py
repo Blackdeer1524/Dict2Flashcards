@@ -27,13 +27,17 @@ def config_file_path(config_location, filename="config.json"):
         else:
             # Centralized settings take precedence. Keep conflicting old values
             # alongside them rather than overwrite either version.
-            backup = destination.with_name(destination.stem + ".legacy" + destination.suffix)
+            backup = destination.with_name(
+                destination.stem + ".legacy" + destination.suffix
+            )
             number = 1
             while backup.exists():
                 if backup.read_bytes() == original.read_bytes():
                     original.unlink()
                     break
-                backup = destination.with_name(f"{destination.stem}.legacy-{number}{destination.suffix}")
+                backup = destination.with_name(
+                    f"{destination.stem}.legacy-{number}{destination.suffix}"
+                )
                 number += 1
             else:
                 original.replace(backup)
@@ -42,26 +46,32 @@ def config_file_path(config_location, filename="config.json"):
 
 class Config(UserDict):
     _JSONVal = None | bool | str | float | int
-    ValidationScheme = dict[str | int | float, 
-                            Union["ValidationScheme", tuple[_JSONVal, Sequence[Type], Sequence[_JSONVal]]]]
+    ValidationScheme = dict[
+        str | int | float,
+        Union["ValidationScheme", tuple[_JSONVal, Sequence[Type], Sequence[_JSONVal]]],
+    ]
 
     @dataclass(slots=True, frozen=True)
     class SchemeCheckResults:
-        wrong_type:   list = field(default_factory=list)
-        wrong_value:  list = field(default_factory=list)
+        wrong_type: list = field(default_factory=list)
+        wrong_value: list = field(default_factory=list)
         unknown_keys: list = field(default_factory=list)
         missing_keys: list = field(default_factory=list)
 
         def __bool__(self):
-            return bool(self.wrong_type) or \
-                   bool(self.wrong_value) or \
-                   bool(self.unknown_keys) or \
-                   bool(self.missing_keys)
+            return (
+                bool(self.wrong_type)
+                or bool(self.wrong_value)
+                or bool(self.unknown_keys)
+                or bool(self.missing_keys)
+            )
 
-    def __init__(self,
-                 validation_scheme: ValidationScheme,
-                 docs: str,
-                 initial_value: Optional[dict] = None):
+    def __init__(
+        self,
+        validation_scheme: ValidationScheme,
+        docs: str,
+        initial_value: Optional[dict] = None,
+    ):
         self.default_scheme: Config.ValidationScheme = {}
         self.validation_scheme = validation_scheme
         Config.__assign_recursively(self.default_scheme, self.validation_scheme)
@@ -85,7 +95,9 @@ class Config(UserDict):
 
     @staticmethod
     @final
-    def validate_config(checking_part: dict, validating_part: dict) -> "Config.SchemeCheckResults":
+    def validate_config(
+        checking_part: dict, validating_part: dict
+    ) -> "Config.SchemeCheckResults":
         """INPLACE!!!"""
         current_layer_res = Config.SchemeCheckResults()
 
@@ -109,6 +121,7 @@ class Config(UserDict):
                     current_layer_res.unknown_keys.extend(inner_layer_res.unknown_keys)
                     current_layer_res.missing_keys.extend(inner_layer_res.missing_keys)
                 else:
+
                     def assign_recursively(dst: dict, src: dict):
                         for s_key, s_val in src.items():
                             if isinstance(s_val, dict):
@@ -116,6 +129,7 @@ class Config(UserDict):
                                 assign_recursively(dst[s_key], s_val)
                             else:
                                 dst[s_key] = s_val[0]
+
                     checking_part[c_key] = {}
                     assign_recursively(checking_part, v_val)
                     current_layer_res.wrong_type.append((c_key, type(c_val), dict))
@@ -128,7 +142,9 @@ class Config(UserDict):
             validating_keys.remove(c_key)
 
         current_layer_res.missing_keys.extend(validating_keys)
-        Config.__assign_recursively(checking_part, {key: validating_part[key] for key in validating_keys})
+        Config.__assign_recursively(
+            checking_part, {key: validating_part[key] for key in validating_keys}
+        )
         return current_layer_res
 
     @final
@@ -138,33 +154,32 @@ class Config(UserDict):
 
 class LoadableConfigProtocol(Config, ABC):
     @abstractmethod
-    def load(self) -> Optional[Config.SchemeCheckResults]:
-        ...  
-    
+    def load(self) -> Optional[Config.SchemeCheckResults]: ...
+
     @abstractmethod
-    def save(self) -> None:
-        ...
+    def save(self) -> None: ...
 
 
 class HasConfigFile(ABC):
     @abstractproperty
-    def config(self) -> LoadableConfigProtocol:
-        ...
+    def config(self) -> LoadableConfigProtocol: ...
 
 
 class LoadableConfig(LoadableConfigProtocol):
     ENCODING: ClassVar[str] = "UTF-8"
 
-    def __init__(self,
-                 validation_scheme: Config.ValidationScheme,
-                 docs: str,
-                 config_location: str,
-                 custom_json_encoder: Type[json.JSONEncoder] | None = None,
-                 custom_json_decoder: Type[json.JSONDecoder] | None = None,
-                 _config_file_name: str = "config.json"):
-        super(LoadableConfig, self).__init__(validation_scheme=validation_scheme,
-                                             docs=docs,
-                                             initial_value={})
+    def __init__(
+        self,
+        validation_scheme: Config.ValidationScheme,
+        docs: str,
+        config_location: str,
+        custom_json_encoder: Type[json.JSONEncoder] | None = None,
+        custom_json_decoder: Type[json.JSONDecoder] | None = None,
+        _config_file_name: str = "config.json",
+    ):
+        super(LoadableConfig, self).__init__(
+            validation_scheme=validation_scheme, docs=docs, initial_value={}
+        )
         self.custom_json_encoder = custom_json_encoder
         self.custom_json_decoder = custom_json_decoder
         self._conf_file_path = str(config_file_path(config_location, _config_file_name))
@@ -176,7 +191,9 @@ class LoadableConfig(LoadableConfigProtocol):
             self.save()
             return None
         try:
-            with open(self._conf_file_path, "r", encoding=LoadableConfig.ENCODING) as conf_file:
+            with open(
+                self._conf_file_path, "r", encoding=LoadableConfig.ENCODING
+            ) as conf_file:
                 self.data = json.load(conf_file, cls=self.custom_json_decoder)
         except (ValueError, TypeError):  # Catches JSON decoding exceptions
             self.restore_defaults()
@@ -186,5 +203,7 @@ class LoadableConfig(LoadableConfigProtocol):
 
     def save(self) -> None:
         Path(self._conf_file_path).parent.mkdir(parents=True, exist_ok=True)
-        with open(self._conf_file_path, "w", encoding=LoadableConfig.ENCODING) as conf_file:
+        with open(
+            self._conf_file_path, "w", encoding=LoadableConfig.ENCODING
+        ) as conf_file:
             json.dump(self.data, conf_file, indent=4, cls=self.custom_json_encoder)

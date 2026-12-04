@@ -11,9 +11,11 @@ class SearchType(IntEnum):
     EVERYWHERE = 3
 
 
-def get_search_pattern(query: str,
-                       search_type: SearchType=SearchType.EVERYWHERE,
-                       case_sensitive: bool=True) -> re.Pattern:
+def get_search_pattern(
+    query: str,
+    search_type: SearchType = SearchType.EVERYWHERE,
+    case_sensitive: bool = True,
+) -> re.Pattern:
     query = query.strip()
     if search_type == SearchType.EXACT:
         search_pattern = r"\b{}\b".format(query)
@@ -31,7 +33,9 @@ def get_search_pattern(query: str,
     return pattern
 
 
-def remove_special_chars(text, sep=" ", special_chars='№!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~ '):
+def remove_special_chars(
+    text, sep=" ", special_chars="№!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~ "
+):
     """
     :param text: to to clean
     :param sep: replacement for special chars

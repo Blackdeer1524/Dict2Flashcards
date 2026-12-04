@@ -19,14 +19,18 @@ class Card(FrozenDict):
         return f"Card {self._data}"
 
     @staticmethod
-    def get_str_dict_tags(card_data: Union[dict, "Card"],
-                          prefix: str = "",
-                          sep: str = "::",
-                          tag_processor: Callable[[str], str] = lambda x: x) -> str:
+    def get_str_dict_tags(
+        card_data: Union[dict, "Card"],
+        prefix: str = "",
+        sep: str = "::",
+        tag_processor: Callable[[str], str] = lambda x: x,
+    ) -> str:
         if (dictionary_tags := card_data.get(CardFields.dict_tags)) is None:
             return ""
 
-        def traverse_tags_dict(res_container: list[str], current_item: dict, cur_stage_prefix: str = ""):
+        def traverse_tags_dict(
+            res_container: list[str], current_item: dict, cur_stage_prefix: str = ""
+        ):
             nonlocal sep
 
             for key in current_item:
@@ -47,4 +51,3 @@ class Card(FrozenDict):
         p = f"{prefix}{sep}" if prefix else ""
         traverse_tags_dict(tags_container, dictionary_tags, cur_stage_prefix=p)
         return " ".join(tags_container)
-

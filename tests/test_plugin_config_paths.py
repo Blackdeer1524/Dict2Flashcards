@@ -1,4 +1,5 @@
 """Plugin settings migration preserves values and the complete plugin hierarchy."""
+
 import json
 
 import pytest
@@ -16,7 +17,9 @@ def locations(tmp_path, monkeypatch):
 
 
 def load(location, **kwargs):
-    return configs.LoadableConfig({"timeout": (1, [int], [])}, "docs", str(location), **kwargs)
+    return configs.LoadableConfig(
+        {"timeout": (1, [int], [])}, "docs", str(location), **kwargs
+    )
 
 
 def test_plugin_settings_are_moved_without_changing_original_values(locations):
@@ -39,17 +42,21 @@ def test_plugin_settings_are_moved_without_changing_original_values(locations):
 
 def test_same_named_plugins_in_different_categories_have_separate_settings(locations):
     plugins, central = locations
-    for path, value in [("parsers/word/web/cambridge", 2),
-                        ("parsers/word/local/cambridge", 3),
-                        ("parsers/audio/local/cambridge", 4),
-                        ("saving/format_processors/csv", 5)]:
+    for path, value in [
+        ("parsers/word/web/cambridge", 2),
+        ("parsers/word/local/cambridge", 3),
+        ("parsers/audio/local/cambridge", 4),
+        ("saving/format_processors/csv", 5),
+    ]:
         config = load(plugins / path)
         config["timeout"] = value
         config.save()
-    for path, value in [("parsers/word/web/cambridge", 2),
-                        ("parsers/word/local/cambridge", 3),
-                        ("parsers/audio/local/cambridge", 4),
-                        ("saving/format_processors/csv", 5)]:
+    for path, value in [
+        ("parsers/word/web/cambridge", 2),
+        ("parsers/word/local/cambridge", 3),
+        ("parsers/audio/local/cambridge", 4),
+        ("saving/format_processors/csv", 5),
+    ]:
         assert load(plugins / path)["timeout"] == value
         assert (central / path / "config.json").is_file()
         assert not (plugins / path).exists()
@@ -87,11 +94,15 @@ def test_identical_legacy_settings_are_removed_without_extra_backup(locations):
     assert not list(target.parent.glob("*.legacy*.json"))
 
 
-def test_non_plugin_config_paths_and_custom_filenames_are_preserved(locations, tmp_path):
+def test_non_plugin_config_paths_and_custom_filenames_are_preserved(
+    locations, tmp_path
+):
     plugins, central = locations
-    for directory, name in [(tmp_path / "configurations", "config.json"),
-                             (tmp_path / "configurations/chaining_data", "chain.json"),
-                             (tmp_path / "plugins-extra/provider", "config.json")]:
+    for directory, name in [
+        (tmp_path / "configurations", "config.json"),
+        (tmp_path / "configurations/chaining_data", "chain.json"),
+        (tmp_path / "plugins-extra/provider", "config.json"),
+    ]:
         config = load(directory, _config_file_name=name)
         assert config._conf_file_path == str(directory / name)
         assert (directory / name).is_file()

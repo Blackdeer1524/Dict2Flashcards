@@ -15,10 +15,20 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<10", "pytest-qt>=4.4,<5"]
+dev = [
+    "pytest>=8,<10",
+    "pytest-qt>=4.4,<5",
+    "ruff>=0.16.8,<0.17",
+]
 
 [tool.uv]
 package = false
+
+[tool.ruff]
+include = ["*.py", "*.pyi", "*.pyw"]
+
+[tool.ruff.format]
+line-ending = "lf"
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src/app_utils/query_language/test_query_lang.py"]

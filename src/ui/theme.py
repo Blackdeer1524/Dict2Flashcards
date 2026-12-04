@@ -1,4 +1,5 @@
 """Translate existing theme plugin dictionaries into Qt widget styling."""
+
 from PySide6.QtGui import QColor, QPalette
 
 
@@ -23,16 +24,24 @@ def apply_theme(app, theme):
     app.setStyle("Fusion")
     app.setPalette(palette)
     styles = []
-    for selector, config in [("QLineEdit", theme.entry_cfg), ("QPlainTextEdit", theme.text_cfg),
-                              ("QLabel", theme.label_cfg), ("QPushButton", theme.button_cfg),
-                              ("QCheckBox", theme.checkbutton_cfg), ("QComboBox", theme.option_menu_cfg),
-                              ("QMenu", theme.option_submenus_cfg), ("QDialog", theme.toplevel_cfg),
-                              ("QGroupBox", theme.frame_cfg)]:
+    for selector, config in [
+        ("QLineEdit", theme.entry_cfg),
+        ("QPlainTextEdit", theme.text_cfg),
+        ("QLabel", theme.label_cfg),
+        ("QPushButton", theme.button_cfg),
+        ("QCheckBox", theme.checkbutton_cfg),
+        ("QComboBox", theme.option_menu_cfg),
+        ("QMenu", theme.option_submenus_cfg),
+        ("QDialog", theme.toplevel_cfg),
+        ("QGroupBox", theme.frame_cfg),
+    ]:
         rules = []
-        for keys, attribute in [(("bg", "background"), "background-color"),
-                                 (("fg", "foreground"), "color"),
-                                 (("selectbackground",), "selection-background-color"),
-                                 (("selectforeground",), "selection-color")]:
+        for keys, attribute in [
+            (("bg", "background"), "background-color"),
+            (("fg", "foreground"), "color"),
+            (("selectbackground",), "selection-background-color"),
+            (("selectforeground",), "selection-color"),
+        ]:
             value = next((config[k] for k in keys if k in config), "")
             color = QColor(value)
             if color.isValid():

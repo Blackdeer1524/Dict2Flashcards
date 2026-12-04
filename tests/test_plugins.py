@@ -9,21 +9,38 @@ import pytest
 from src.app_utils.cards import Card
 from src.consts import ParserType, TypedParserName
 from src.plugins_loading.chaining import CardGeneratorsChain, ChainOfGenerators
-from src.plugins_loading.wrappers import BatchGeneratorWrapper, ExternalDataGenerator, WebCardGenerator
+from src.plugins_loading.wrappers import (
+    BatchGeneratorWrapper,
+    ExternalDataGenerator,
+    WebCardGenerator,
+)
 from conftest import MemoryConfig
 
 
 def test_word_chain_first_found_and_empty_filtered_result(tmp_path, monkeypatch):
-    monkeypatch.setattr("src.plugins_loading.chaining.CHAIN_WORD_PARSERS_DATA_DIR", tmp_path)
+    monkeypatch.setattr(
+        "src.plugins_loading.chaining.CHAIN_WORD_PARSERS_DATA_DIR", tmp_path
+    )
     calls = []
+
     def make(name, cards, error=""):
         def define(word):
             calls.append(name)
             return cards, error
+
         return WebCardGenerator(define, name, MemoryConfig({}, ""), "")
-    parsers = {"empty": make("empty", []), "match": make("match", [{"word": "found"}]),
-               "extra": make("extra", [{"word": "unwanted"}])}
-    data = {"chain": {"chain": [TypedParserName(ParserType.web, name) for name in parsers], "config_name": "chain.json"}}
+
+    parsers = {
+        "empty": make("empty", []),
+        "match": make("match", [{"word": "found"}]),
+        "extra": make("extra", [{"word": "unwanted"}]),
+    }
+    data = {
+        "chain": {
+            "chain": [TypedParserName(ParserType.web, name) for name in parsers],
+            "config_name": "chain.json",
+        }
+    }
     chain = CardGeneratorsChain("chain", data, lambda info, _: parsers[info.name])
     chain.config["query type"] = "first found"
     result = chain.get("word")
@@ -46,8 +63,16 @@ def test_batch_chain_keeps_paging_last_source(tmp_path):
             if not remaining:
                 return items, ""
             size = yield items, ""
-    parser = BatchGeneratorWrapper(ParserType.web, "source", MemoryConfig({}, ""), generate)
-    data = {"chain": {"chain": [TypedParserName(ParserType.web, "source")], "config_name": "batch.json"}}
+
+    parser = BatchGeneratorWrapper(
+        ParserType.web, "source", MemoryConfig({}, ""), generate
+    )
+    data = {
+        "chain": {
+            "chain": [TypedParserName(ParserType.web, "source")],
+            "config_name": "batch.json",
+        }
+    }
     chain = ChainOfGenerators("chain", data, str(tmp_path), lambda info, _: parser)
     external = ExternalDataGenerator(chain)
     args = {"word": "word", "card_data": {}}
@@ -66,27 +91,44 @@ def test_nested_image_chain_accepts_only_word(tmp_path, include_second_source):
             result, remaining = remaining[:size], remaining[size:]
             size = yield result, ""
         return remaining, ""
-    parser = BatchGeneratorWrapper(ParserType.web, "images", MemoryConfig({}, ""), generate)
+
+    parser = BatchGeneratorWrapper(
+        ParserType.web, "images", MemoryConfig({}, ""), generate
+    )
     data = {
-        "inner": {"chain": [TypedParserName(ParserType.web, "images")], "config_name": "inner.json"},
-        "outer": {"chain": [TypedParserName(ParserType.chain, "inner")], "config_name": "outer.json"},
+        "inner": {
+            "chain": [TypedParserName(ParserType.web, "images")],
+            "config_name": "inner.json",
+        },
+        "outer": {
+            "chain": [TypedParserName(ParserType.chain, "inner")],
+            "config_name": "outer.json",
+        },
     }
     if include_second_source:
         data["outer"]["chain"].append(TypedParserName(ParserType.web, "images"))
+
     def getter(info, chain_data):
         if info.parser_t == ParserType.chain:
             return ChainOfGenerators(info.name, chain_data, str(tmp_path), getter)
         return parser
-    external = ExternalDataGenerator(getter(TypedParserName(ParserType.chain, "outer"), data))
+
+    external = ExternalDataGenerator(
+        getter(TypedParserName(ParserType.chain, "outer"), data)
+    )
     results = []
     while (batch := external.get(1, word="test")) is not None:
         results.extend(url for group in batch for url in group.result)
-    assert results == [f"https://example.test/test/{i}.png" for i in range(3)] * (2 if include_second_source else 1)
+    assert results == [f"https://example.test/test/{i}.png" for i in range(3)] * (
+        2 if include_second_source else 1
+    )
 
 
 def test_session_image_fetch_preserves_plugin_signature(window):
     window.plugins.image_action = lambda word: [f"https://example.test/{word}.png"]
-    result = window.session.fetch("image", window.session.generators["image"], "test", {"word": "unused"}, 1)
+    result = window.session.fetch(
+        "image", window.session.generators["image"], "test", {"word": "unused"}, 1
+    )
     assert result[0].result == ["https://example.test/test.png"]
 
 
@@ -94,8 +136,12 @@ def test_builtin_plugins_and_exports_without_tk_or_gi(tmp_path):
     # Imports of bundled plugins create configuration files. Isolate that behavior
     # from both the user's configs and the working tree.
     project = Path(__file__).resolve().parents[1]
-    shutil.copytree(project / "src", tmp_path / "src", ignore=shutil.ignore_patterns("__pycache__", "*.json"))
-    script = r'''
+    shutil.copytree(
+        project / "src",
+        tmp_path / "src",
+        ignore=shutil.ignore_patterns("__pycache__", "*.json"),
+    )
+    script = r"""
 import importlib.abc
 import json
 import sys
@@ -170,8 +216,13 @@ assert zipfile.is_zipfile(root / 'anki_package.apkg')
 window.autosave.stop()
 window._force_close = True
 window.close()
-'''
-    result = subprocess.run([sys.executable, "-c", script], cwd=tmp_path,
-                            env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(tmp_path)},
-                            capture_output=True, text=True, timeout=30)
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=tmp_path,
+        env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
     assert result.returncode == 0, result.stdout + result.stderr

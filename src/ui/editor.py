@@ -1,17 +1,31 @@
 """One card editor shared by the mining window and saved-card browser."""
+
 import copy
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import (QComboBox, QFrame, QGroupBox, QHBoxLayout,
-                               QLabel, QLineEdit, QTreeView, QPlainTextEdit, QPushButton,
-                               QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFrame,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QTreeView,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..app_utils.cards import Card
 from ..app_utils.decks import SavedDataDeck as S
 from ..consts import CardFields as F, ParserType, TypedParserName
 from ..plugins_loading.wrappers import ExternalDataGenerator
+from .widgets import SentenceTextEdit
 
 
 class CardEditor(QWidget):
@@ -39,10 +53,16 @@ class CardEditor(QWidget):
         layout.setSpacing(4)
         self.header = QHBoxLayout()
         self.header.setSpacing(3)
-        for label, action in [(lang.anki_button_text, self.ankiRequested),
-                              (lang.browse_button_text, self.browseRequested)]:
+        for label, action in [
+            (lang.anki_button_text, self.ankiRequested),
+            (lang.browse_button_text, self.browseRequested),
+        ]:
             button = QPushButton(label)
-            button.clicked.connect(lambda checked=False, signal=action: signal.emit(self.word.text().strip()))
+            button.clicked.connect(
+                lambda checked=False, signal=action: signal.emit(
+                    self.word.text().strip()
+                )
+            )
             self.header.addWidget(button)
         layout.addLayout(self.header)
         # The source is available in the window title and field tooltip, rather
@@ -55,10 +75,14 @@ class CardEditor(QWidget):
         layout.addWidget(self.word)
         self.special = QLabel()
         self.special.setWordWrap(True)
-        self.special.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.special.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
         self.special.setFrameShape(QFrame.Shape.StyledPanel)
         self.special.setContentsMargins(3, 2, 3, 2)
-        self.special.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.special.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+        )
         # Reserve notes space for every card, matching the dictionary tags area.
         self.special.setMinimumHeight(self.special.fontMetrics().lineSpacing() * 2 + 6)
         layout.addWidget(self.special)
@@ -137,7 +161,9 @@ class CardEditor(QWidget):
         self.play_button = QPushButton("▶")
         self.play_button.setMaximumWidth(32)
         self.play_button.setToolTip(lang.play_audio_playaudio_window_title)
-        self.play_button.clicked.connect(lambda: self.preview_audio(self.audio_list.currentIndex()))
+        self.play_button.clicked.connect(
+            lambda: self.preview_audio(self.audio_list.currentIndex())
+        )
         audio_body.addWidget(self.play_button)
         layout.addLayout(audio_body)
         self.footer = QHBoxLayout()
@@ -162,9 +188,13 @@ class CardEditor(QWidget):
         row = QHBoxLayout()
         row.setSpacing(3)
         selector = QComboBox()
-        selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        selector.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
         selector.setMinimumContentsLength(10)
-        selector.activated.connect(lambda index: self._select_parser(kind, selector.currentText()))
+        selector.activated.connect(
+            lambda index: self._select_parser(kind, selector.currentText())
+        )
         self.selectors[kind] = selector
         row.addWidget(selector, 1)
         configure = QPushButton("</>")
@@ -187,12 +217,19 @@ class CardEditor(QWidget):
             selector.clear()
             selector.addItems(self.session.parser_names(kind))
             generator = self.session.generators[kind]
-            selector.setCurrentText(generator.parser_info.full_name if generator else "default")
+            selector.setCurrentText(
+                generator.parser_info.full_name if generator else "default"
+            )
             selector.blockSignals(False)
-        self.generators = {kind: ExternalDataGenerator(gen.data_generator) if gen else None
-                           for kind, gen in self.session.generators.items() if kind != "word"}
+        self.generators = {
+            kind: ExternalDataGenerator(gen.data_generator) if gen else None
+            for kind, gen in self.session.generators.items()
+            if kind != "word"
+        }
         self.fetch_audio.setEnabled(self.generators["audio"] is not None)
-        self.findChild(QPushButton, "audio_configuration").setEnabled(self.generators["audio"] is not None)
+        self.findChild(QPushButton, "audio_configuration").setEnabled(
+            self.generators["audio"] is not None
+        )
         self.fetch_sentences.setEnabled(True)
 
     def set_data(self, source, data):
@@ -208,8 +245,12 @@ class CardEditor(QWidget):
         self.audio_query.setText(self.word.text())
         additional = data.get(S.ADDITIONAL_DATA, {})
         self.user_tags.setText(additional.get(S.USER_TAGS, ""))
-        self.prefix.setText(additional.get(S.HIERARCHICAL_PREFIX,
-                                          self.session.config["deck"]["tags_hierarchical_pref"]))
+        self.prefix.setText(
+            additional.get(
+                S.HIERARCHICAL_PREFIX,
+                self.session.config["deck"]["tags_hierarchical_pref"],
+            )
+        )
         self._show_image_paths()
         while self.sentence_layout.count() > 1:
             item = self.sentence_layout.takeAt(0)
@@ -227,16 +268,35 @@ class CardEditor(QWidget):
         self.play_button.hide()
         previous = additional.get(S.AUDIO_DATA, {})
         if previous:
-            records = list(zip(previous[S.AUDIO_SRCS_TYPE], previous[S.AUDIO_SRCS], previous[S.AUDIO_SAVING_PATHS]))
-            self._add_audio_group(f"Saved audio: {self.word.text()}", records,
-                                  [Path(record[2]).name for record in records], True, False)
+            records = list(
+                zip(
+                    previous[S.AUDIO_SRCS_TYPE],
+                    previous[S.AUDIO_SRCS],
+                    previous[S.AUDIO_SAVING_PATHS],
+                )
+            )
+            self._add_audio_group(
+                f"Saved audio: {self.word.text()}",
+                records,
+                [Path(record[2]).name for record in records],
+                True,
+                False,
+            )
         links = data.get(F.audio_links, [])
         if links:
             parser = TypedParserName.split_full_name(source).name if source else ""
             info = TypedParserName(ParserType.web, f"dict! {parser}")
-            records = [self.session.audio_record(self.word.text(), data, info, link) for link in links]
-            self._add_audio_group(f"{info.full_name}: {self.word.text()}", records,
-                                  ["" for _ in records], False, True)
+            records = [
+                self.session.audio_record(self.word.text(), data, info, link)
+                for link in links
+            ]
+            self._add_audio_group(
+                f"{info.full_name}: {self.word.text()}",
+                records,
+                ["" for _ in records],
+                False,
+                True,
+            )
         self.status.clear()
         self.status.hide()
         if self.generators["audio"] is not None and self.word.text():
@@ -259,17 +319,23 @@ class CardEditor(QWidget):
         check = QPushButton(str(len(self.sentences) + 1))
         check.setCheckable(True)
         check.setMaximumWidth(32)
-        check.setStyleSheet("QPushButton:checked {background-color: palette(highlight); color: palette(highlighted-text);}")
-        text = QPlainTextEdit(sentence)
+        check.setStyleSheet(
+            "QPushButton:checked {background-color: palette(highlight); color: palette(highlighted-text);}"
+        )
+        text = SentenceTextEdit(sentence)
         text.setPlaceholderText(self.lang.sentence_text_placeholder_prefix)
-        text.setMinimumHeight(65)
-        text.setMaximumHeight(85)
         text.setToolTip(source)
         layout.addWidget(text, 1)
         layout.addWidget(check)
+
         def highlight(selected):
             text.setReadOnly(selected)
-            text.setStyleSheet("QPlainTextEdit {border: 1px solid palette(highlight);}" if selected else "")
+            text.setStyleSheet(
+                "QPlainTextEdit {border: 1px solid palette(highlight);}"
+                if selected
+                else ""
+            )
+
         check.toggled.connect(highlight)
         check.setChecked(picked)
         highlight(picked)
@@ -286,28 +352,39 @@ class CardEditor(QWidget):
             return
         self.pending.add(kind)
         revision = self.revision
-        generator, word = self.generators[kind], query.strip() or self.word.text().strip()
+        generator, word = (
+            self.generators[kind],
+            query.strip() or self.word.text().strip(),
+        )
         data = self.draft()
         button = self.fetch_audio if kind == "audio" else self.fetch_sentences
         button.setEnabled(False)
         self.status.clear()
         self.status.hide()
+
         def done(results):
             if not self.active or revision != self.revision:
                 return
             self.pending.discard(kind)
             button.setEnabled(True)
             callback(results, word, data)
-            errors = [f"{r.parser_info.full_name}: {r.error_message}" for r in results if r.error_message]
+            errors = [
+                f"{r.parser_info.full_name}: {r.error_message}"
+                for r in results
+                if r.error_message
+            ]
             if errors:
                 self.status.setText("\n".join(errors))
                 self.status.show()
                 if not any(result.result for result in results):
                     # A failed request must be retried on the next button click,
                     # rather than treated as an exhausted successful search.
-                    self.generators[kind] = ExternalDataGenerator(generator.data_generator)
+                    self.generators[kind] = ExternalDataGenerator(
+                        generator.data_generator
+                    )
                 if not silent:
                     self.failed.emit("\n".join(errors))
+
         def failed(message):
             if self.active and revision == self.revision:
                 self.pending.discard(kind)
@@ -317,28 +394,56 @@ class CardEditor(QWidget):
                 self.status.show()
                 if not silent:
                     self.failed.emit(message)
-        self.jobs.submit(lambda: self.session.fetch(kind, generator, word, data, batch), done, failed)
+
+        self.jobs.submit(
+            lambda: self.session.fetch(kind, generator, word, data, batch), done, failed
+        )
 
     def load_sentences(self):
         def show(results, word, data):
             for result in results:
                 for sentence in result.result:
-                    self.add_sentence(sentence, f"{result.parser_info.full_name}: {word}")
-        self._fetch("sentence", self.sentence_query.text(),
-                    max(1, self.session.config["extern_sentence_placer"]["n_sentences_per_batch"]), show)
+                    self.add_sentence(
+                        sentence, f"{result.parser_info.full_name}: {word}"
+                    )
+
+        self._fetch(
+            "sentence",
+            self.sentence_query.text(),
+            max(
+                1,
+                self.session.config["extern_sentence_placer"]["n_sentences_per_batch"],
+            ),
+            show,
+        )
 
     def load_audio(self, checked=False, silent=False):
         def show(results, word, data):
             for result in results:
-                records = [self.session.audio_record(word, data, result.parser_info, source)
-                           for source, _ in result.result]
-                self._add_audio_group(f"{result.parser_info.full_name}: {word}", records,
-                                      [info for _, info in result.result], False, False)
+                records = [
+                    self.session.audio_record(word, data, result.parser_info, source)
+                    for source, _ in result.result
+                ]
+                self._add_audio_group(
+                    f"{result.parser_info.full_name}: {word}",
+                    records,
+                    [info for _, info in result.result],
+                    False,
+                    False,
+                )
             if not any(result.result for result in results) and not silent:
-                self.status.setText(self.lang.display_audio_getter_results_audio_not_found_message)
+                self.status.setText(
+                    self.lang.display_audio_getter_results_audio_not_found_message
+                )
                 self.status.show()
-        self._fetch("audio", self.audio_query.text(),
-                    max(1, self.session.config["extern_audio_placer"]["n_audios_per_batch"]), show, silent)
+
+        self._fetch(
+            "audio",
+            self.audio_query.text(),
+            max(1, self.session.config["extern_audio_placer"]["n_audios_per_batch"]),
+            show,
+            silent,
+        )
 
     def _add_audio_group(self, label, records, descriptions, picked, default):
         added = []
@@ -355,7 +460,9 @@ class CardEditor(QWidget):
             item = QStandardItem(description or Path(record[2]).name)
             item.setEditable(False)
             item.setCheckable(True)
-            item.setCheckState(Qt.CheckState.Checked if picked else Qt.CheckState.Unchecked)
+            item.setCheckState(
+                Qt.CheckState.Checked if picked else Qt.CheckState.Unchecked
+            )
             item.setData(record)
             section.appendRow(item)
             added.append(record)
@@ -392,10 +499,21 @@ class CardEditor(QWidget):
 
     def collect(self, auto_audio=True):
         data = self.draft()
-        data[F.sentences] = [text.toPlainText().strip() or data[F.word] for check, text in self.sentences if check.isChecked()]
-        explicit = [item.data() for item in self.audio_items()
-                    if item.checkState() == Qt.CheckState.Checked]
-        records = self.session.choose_audio(data, explicit, self.audio_groups) if auto_audio else explicit
+        data[F.sentences] = [
+            text.toPlainText().strip() or data[F.word]
+            for check, text in self.sentences
+            if check.isChecked()
+        ]
+        explicit = [
+            item.data()
+            for item in self.audio_items()
+            if item.checkState() == Qt.CheckState.Checked
+        ]
+        records = (
+            self.session.choose_audio(data, explicit, self.audio_groups)
+            if auto_audio
+            else explicit
+        )
         data[S.ADDITIONAL_DATA][S.AUDIO_DATA] = {
             S.AUDIO_SRCS_TYPE: [record[0] for record in records],
             S.AUDIO_SRCS: [record[1] for record in records],
@@ -411,9 +529,14 @@ class CardEditor(QWidget):
         paths = self.data.get(S.ADDITIONAL_DATA, {}).get(S.SAVED_IMAGES_PATHS, [])
         self.image_paths.setText("\n".join(paths))
         self.images_button.setToolTip("\n".join(paths))
-        self.images_button.setText(self.lang.fetch_images_button_normal_text +
-                                   (self.lang.fetch_images_button_image_link_encountered_postfix
-                                    if self.data.get(F.img_links) or paths else ""))
+        self.images_button.setText(
+            self.lang.fetch_images_button_normal_text
+            + (
+                self.lang.fetch_images_button_image_link_encountered_postfix
+                if self.data.get(F.img_links) or paths
+                else ""
+            )
+        )
 
     def deactivate(self):
         self.active = False

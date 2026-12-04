@@ -1,10 +1,11 @@
 from typing import Any
 
 
-def validate_json(checking_scheme: dict[Any, Any],
-                  default_scheme: dict[Any, Any]):
-    check_queue: list[tuple[dict[Any, Any], dict[Any, Any]], ...] = [(checking_scheme, default_scheme)]
-    for (checking_part, default_part) in check_queue:
+def validate_json(checking_scheme: dict[Any, Any], default_scheme: dict[Any, Any]):
+    check_queue: list[tuple[dict[Any, Any], dict[Any, Any]], ...] = [
+        (checking_scheme, default_scheme)
+    ]
+    for checking_part, default_part in check_queue:
         checking_keys = list(checking_part)
         default_keys = set(default_part)
 

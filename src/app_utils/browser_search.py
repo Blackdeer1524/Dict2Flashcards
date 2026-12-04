@@ -1,4 +1,5 @@
 """Run interactive provider searches on a separate Qt GUI thread/process."""
+
 import argparse
 import json
 import os
@@ -10,34 +11,66 @@ import sys
 
 def run_browser(module, provider, profile_name, word, timeout, prefix, key, extra=()):
     from src.consts.paths import CONFIGURATIONS_DIR, ROOT_DIR
+
     profile = CONFIGURATIONS_DIR / "browser_profiles" / profile_name
     profile.mkdir(parents=True, exist_ok=True, mode=0o700)
     environment = os.environ.copy()
     environment.setdefault("QT_QUICK_BACKEND", "software")
     flags = environment.get("QTWEBENGINE_CHROMIUM_FLAGS", "")
-    environment["QTWEBENGINE_CHROMIUM_FLAGS"] = flags + " --disable-gpu --disable-dev-shm-usage"
-    command = [sys.executable, "-m", module, "--query", word,
-               "--timeout", str(timeout), "--profile", str(profile), *extra]
+    environment["QTWEBENGINE_CHROMIUM_FLAGS"] = (
+        flags + " --disable-gpu --disable-dev-shm-usage"
+    )
+    command = [
+        sys.executable,
+        "-m",
+        module,
+        "--query",
+        word,
+        "--timeout",
+        str(timeout),
+        "--profile",
+        str(profile),
+        *extra,
+    ]
     try:
-        result = subprocess.run(command, cwd=ROOT_DIR, env=environment,
-                                capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                timeout=max(1, timeout) + 10)
+        result = subprocess.run(
+            command,
+            cwd=ROOT_DIR,
+            env=environment,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=max(1, timeout) + 10,
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return [], f"[{provider}] Browser search failed: {exc}"
     for line in reversed(result.stdout.splitlines()):
         if line.startswith(prefix):
             try:
-                payload = json.loads(line[len(prefix):])
+                payload = json.loads(line[len(prefix) :])
                 results, error = payload[key], payload["error"]
                 if isinstance(results, list) and isinstance(error, str):
                     return results, error
             except (ValueError, KeyError, TypeError):
                 break
-    return [], f"[{provider}] The Qt browser could not start or did not return results. " + result.stderr[-1000:]
+    return (
+        [],
+        f"[{provider}] The Qt browser could not start or did not return results. "
+        + result.stderr[-1000:],
+    )
 
 
-def browser_main(provider, profile_name, search_url, inspect_page, prefix, key, ready=None,
-                 show_loading=True):
+def browser_main(
+    provider,
+    profile_name,
+    search_url,
+    inspect_page,
+    prefix,
+    key,
+    ready=None,
+    show_loading=True,
+):
     """inspect_page returns (current state, results, error), without running JS."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--query", required=True)
@@ -52,7 +85,14 @@ def browser_main(provider, profile_name, search_url, inspect_page, prefix, key, 
     from PySide6.QtCore import QElapsedTimer, QTimer, QUrl
     from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
     from PySide6.QtWebEngineWidgets import QWebEngineView
-    from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QSizePolicy, QVBoxLayout, QWidget
+    from PySide6.QtWidgets import (
+        QApplication,
+        QLabel,
+        QMainWindow,
+        QSizePolicy,
+        QVBoxLayout,
+        QWidget,
+    )
 
     application = QApplication.instance() or QApplication([])
     application.setApplicationName("Dict2Flashcards " + provider)
@@ -74,7 +114,10 @@ def browser_main(provider, profile_name, search_url, inspect_page, prefix, key, 
 
     class Window(QMainWindow):
         def closeEvent(self, event):
-            finish([], f"[{provider}] Browser search was closed before results were available.")
+            finish(
+                [],
+                f"[{provider}] Browser search was closed before results were available.",
+            )
             event.accept()
 
     window = Window()
@@ -90,7 +133,9 @@ def browser_main(provider, profile_name, search_url, inspect_page, prefix, key, 
     layout.addWidget(view, 1)
     window.setCentralWidget(central)
 
-    profile = QWebEngineProfile("dict2flashcards-" + profile_name.replace("_", "-"), window)
+    profile = QWebEngineProfile(
+        "dict2flashcards-" + profile_name.replace("_", "-"), window
+    )
     arguments.profile.mkdir(parents=True, exist_ok=True, mode=0o700)
     profile.setPersistentStoragePath(str(arguments.profile))
     profile.setCachePath(str(arguments.profile / "cache"))
@@ -108,7 +153,9 @@ def browser_main(provider, profile_name, search_url, inspect_page, prefix, key, 
         if finished:
             return
         soup = BeautifulSoup(html, "html.parser")
-        current_state, results, error = inspect_page(page.url().toString(), soup, arguments)
+        current_state, results, error = inspect_page(
+            page.url().toString(), soup, arguments
+        )
         if current_state != state or results != previous_results:
             stable_time.restart()
         state = current_state
@@ -131,7 +178,11 @@ def browser_main(provider, profile_name, search_url, inspect_page, prefix, key, 
             arguments.html_output.write_text(html, encoding="utf-8")
         notice.setText("Collecting results…" if results else f"Loading {provider}…")
         settled = stable_time.elapsed() >= 1800 and load_time.elapsed() >= 4500
-        if settled and (results or state == "error") and (ready is None or ready(results, load_time.elapsed())):
+        if (
+            settled
+            and (results or state == "error")
+            and (ready is None or ready(results, load_time.elapsed()))
+        ):
             finish(results, error)
 
     def check():
@@ -146,14 +197,21 @@ def browser_main(provider, profile_name, search_url, inspect_page, prefix, key, 
     timer.start()
 
     def expired():
-        message = ("Sign-in was not completed before the browser timeout." if state == "signin"
-                   else "Verification was not completed before the browser timeout." if state == "verification"
-                   else "A consent choice was not completed before the browser timeout." if state == "consent"
-                   else "No results were supplied before the browser timeout.")
+        message = (
+            "Sign-in was not completed before the browser timeout."
+            if state == "signin"
+            else "Verification was not completed before the browser timeout."
+            if state == "verification"
+            else "A consent choice was not completed before the browser timeout."
+            if state == "consent"
+            else "No results were supplied before the browser timeout."
+        )
         finish([], f"[{provider}] " + message)
 
     for kind in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(kind, lambda *_: finish([], f"[{provider}] Browser search was cancelled."))
+        signal.signal(
+            kind, lambda *_: finish([], f"[{provider}] Browser search was cancelled.")
+        )
     QTimer.singleShot(round(max(1, arguments.timeout) * 1000), expired)
     page.load(QUrl(arguments.url or search_url(arguments)))
     if show_loading:

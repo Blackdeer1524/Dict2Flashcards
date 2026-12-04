@@ -95,7 +95,9 @@ save_files_message = "Файлы сохранены"
 
 # word definition
 card_insertion_limit_exceed_title = "Найдено слишком много карточек"
-card_insertion_limit_exceed_message = "Найдено слишком много карточек. Вы уверены что хотите добавить {} карточек?"
+card_insertion_limit_exceed_message = (
+    "Найдено слишком много карточек. Вы уверены что хотите добавить {} карточек?"
+)
 
 # help
 buttons_hotkeys_help_message = """
@@ -436,7 +438,9 @@ request_anki_general_request_error_message_prefix = "Результат ошиб
 
 # audio downloader
 audio_downloader_title = "Скачиваю..."
-audio_downloader_file_exists_message = "Файл\n {} \n уже существует.\n Выберите действие:"
+audio_downloader_file_exists_message = (
+    "Файл\n {} \n уже существует.\n Выберите действие:"
+)
 audio_downloader_skip_encounter_button_text = "Пропустить"
 audio_downloader_rewrite_encounter_button_text = "Перезаписать"
 audio_downloader_apply_to_all_button_text = "Применить ко всем"

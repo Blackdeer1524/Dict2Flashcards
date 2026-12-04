@@ -5,7 +5,7 @@ import traceback
 def create_exception_message():
     exc_type, exc_value, exc_traceback = sys.exc_info()
     lines = traceback.format_exception(exc_type, exc_value, exc_traceback)
-    return ''.join(lines)
+    return "".join(lines)
 
 
 def error_handler(error_processing=None):
@@ -19,7 +19,7 @@ def error_handler(error_processing=None):
                     print(error_log)
                 else:
                     error_processing(*args, exception=e, **kwargs)
+
         return method_wrapper
+
     return error_decorator
-
-

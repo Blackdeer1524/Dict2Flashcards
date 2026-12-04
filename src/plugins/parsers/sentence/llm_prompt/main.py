@@ -1,4 +1,5 @@
 """Return an LLM prompt as one sentence, using the current word and definition."""
+
 import json
 import os
 
@@ -14,9 +15,11 @@ sentence_count:
     The plugin itself returns one prompt, not generated sentences.
     default value: 5
 """
-config = config_management.LoadableConfig(config_location=os.path.dirname(__file__),
-                                          validation_scheme=_CONF_VALIDATION_SCHEME,
-                                          docs=_CONF_DOCS)
+config = config_management.LoadableConfig(
+    config_location=os.path.dirname(__file__),
+    validation_scheme=_CONF_VALIDATION_SCHEME,
+    docs=_CONF_DOCS,
+)
 
 
 def get(word: str, card_data: dict) -> parsers_return_types.SENTENCE_SCRAPPER_RETURN_T:
@@ -25,7 +28,10 @@ def get(word: str, card_data: dict) -> parsers_return_types.SENTENCE_SCRAPPER_RE
         return [], f"[{FILE_PATH}] Enter a word for the sentence prompt."
     definition = card_data.get(F.definition, "").strip()
     if not definition:
-        return [], f"[{FILE_PATH}] Enter a definition so the prompt targets a specific meaning."
+        return (
+            [],
+            f"[{FILE_PATH}] Enter a definition so the prompt targets a specific meaning.",
+        )
     count = config["sentence_count"]
     if count < 1:
         return [], f"[{FILE_PATH}] sentence_count must be a positive integer."

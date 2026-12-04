@@ -11,12 +11,20 @@ from ..consts import ParserType
 
 
 class Deck(PointerList[tuple[str, Card], tuple[str, Card]]):
-    __slots__ = "deck_path", "_card_generator", "_cards_left", \
-                "card_addition_limit", "card2deck_gen"
+    __slots__ = (
+        "deck_path",
+        "_card_generator",
+        "_cards_left",
+        "card_addition_limit",
+        "card2deck_gen",
+    )
 
-    def __init__(self, deck_path: str,
-                 current_deck_pointer: int,
-                 card_generator: CardGeneratorProtocol):
+    def __init__(
+        self,
+        deck_path: str,
+        current_deck_pointer: int,
+        card_generator: CardGeneratorProtocol,
+    ):
         if not os.path.isfile(deck_path):
             raise Exception("Invalid _deck path!")
 
@@ -28,9 +36,11 @@ class Deck(PointerList[tuple[str, Card], tuple[str, Card]]):
 
         with open(self.deck_path, "r", encoding="UTF-8") as f:
             deck: list[tuple[str, Card]] = [(i[0], Card(i[1])) for i in json.load(f)]
-        super(Deck, self).__init__(data=deck,
-                                   starting_position=min(current_deck_pointer, len(deck) - 1),
-                                   default_return_value=("", Card()))
+        super(Deck, self).__init__(
+            data=deck,
+            starting_position=min(current_deck_pointer, len(deck) - 1),
+            default_return_value=("", Card()),
+        )
 
         self._cards_left = max(0, len(self) - self._pointer_position)
 
@@ -57,13 +67,14 @@ class Deck(PointerList[tuple[str, Card], tuple[str, Card]]):
                 last_found = current_index
         return PointerList(data=move_list)
 
-    def _launch_card_to_deck_generator(self) -> \
-        Generator[int | str, 
-                  bool | tuple[str, Optional[Callable[[Card], bool]]], 
-                  NoReturn]:
+    def _launch_card_to_deck_generator(
+        self,
+    ) -> Generator[
+        int | str, bool | tuple[str, Optional[Callable[[Card], bool]]], NoReturn
+    ]:
         error_message = ""
         while True:
-            (query, additional_filter) = yield error_message 
+            (query, additional_filter) = yield error_message
             try:
                 res = self._card_generator.get(query, additional_filter)
             except Exception as e:
@@ -72,22 +83,38 @@ class Deck(PointerList[tuple[str, Card], tuple[str, Card]]):
 
             if self._card_generator.parser_info.parser_t == ParserType.chain:
                 for i in range(len(res)):
-                    object.__setattr__(res[i].parser_info, "name", f"{self._card_generator.parser_info.full_name}{res[i].parser_info.name}")
+                    object.__setattr__(
+                        res[i].parser_info,
+                        "name",
+                        f"{self._card_generator.parser_info.full_name}{res[i].parser_info.name}",
+                    )
 
-            parser_card_pairs = [(generator_result.parser_info.full_name, card) for generator_result in res for card in generator_result.result]
+            parser_card_pairs = [
+                (generator_result.parser_info.full_name, card)
+                for generator_result in res
+                for card in generator_result.result
+            ]
             continuation_flag = yield len(parser_card_pairs)
             if not (continuation_flag):
                 continue
-            
-            self._data = self[:self._pointer_position] + parser_card_pairs + self[self._pointer_position:]
+
+            self._data = (
+                self[: self._pointer_position]
+                + parser_card_pairs
+                + self[self._pointer_position :]
+            )
             if parser_card_pairs:
                 self._pointer_position = self._pointer_position - 1
-                self._cards_left += len(parser_card_pairs)    
+                self._cards_left += len(parser_card_pairs)
 
             # yield error_message
 
     def append(self, card_data: tuple[str, Card]) -> None:
-        self._data = self[:self._pointer_position] + [card_data] + self[self._pointer_position:]
+        self._data = (
+            self[: self._pointer_position]
+            + [card_data]
+            + self[self._pointer_position :]
+        )
         self.move(1)
 
     def get_card(self) -> tuple[str, Card]:
@@ -116,16 +143,16 @@ class CardStatus(Enum):
 
 
 class SavedDataDeck(PointerList):
-    CARD_STATUS         = "status"               # 0
-    CARD_DATA           = "card"                 # 0
-    ADDITIONAL_DATA     = "additional"           # 0
-    USER_TAGS           =   "user_tags"            # 1
-    HIERARCHICAL_PREFIX =   "hierarchical_prefix"  # 1
-    SAVED_IMAGES_PATHS  =   "local_images"         # 1
-    AUDIO_DATA          =   "audio_data"           # 1
-    AUDIO_SRCS          =       "audio_src"            # 2
-    AUDIO_SRCS_TYPE     =       "audio_src_type"       # 2
-    AUDIO_SAVING_PATHS  =       "audio_saving_paths"   # 2
+    CARD_STATUS = "status"  # 0
+    CARD_DATA = "card"  # 0
+    ADDITIONAL_DATA = "additional"  # 0
+    USER_TAGS = "user_tags"  # 1
+    HIERARCHICAL_PREFIX = "hierarchical_prefix"  # 1
+    SAVED_IMAGES_PATHS = "local_images"  # 1
+    AUDIO_DATA = "audio_data"  # 1
+    AUDIO_SRCS = "audio_src"  # 2
+    AUDIO_SRCS_TYPE = "audio_src_type"  # 2
+    AUDIO_SAVING_PATHS = "audio_saving_paths"  # 2
 
     __slots__ = "_statistics"
 
@@ -136,7 +163,9 @@ class SavedDataDeck(PointerList):
     def get_card_status_stats(self, status: CardStatus):
         return self._statistics[status.value]
 
-    def append(self, status: CardStatus, card_data: dict[str, str | list[str]] | None = None):
+    def append(
+        self, status: CardStatus, card_data: dict[str, str | list[str]] | None = None
+    ):
         if card_data is None:
             card_data = {}
 
@@ -157,9 +186,11 @@ class SavedDataDeck(PointerList):
             super(SavedDataDeck, self).move(n)
             for i in range(self.get_pointer_position(), len(self)):
                 self._statistics[self[i][SavedDataDeck.CARD_STATUS].value] -= 1
-            del self._data[self.get_pointer_position():]
+            del self._data[self.get_pointer_position() :]
             return
-        self._data.extend((FrozenDict({SavedDataDeck.CARD_STATUS: CardStatus.SKIP}) for _ in range(n)))
+        self._data.extend(
+            (FrozenDict({SavedDataDeck.CARD_STATUS: CardStatus.SKIP}) for _ in range(n))
+        )
         self._pointer_position = len(self)
         self._statistics[CardStatus.SKIP.value] += n
 
@@ -171,8 +202,9 @@ class SavedDataDeck(PointerList):
         for card_page in self:
             if card_page[SavedDataDeck.CARD_STATUS] != saving_card_status:
                 continue
-            if (additional := card_page.get(SavedDataDeck.ADDITIONAL_DATA)) is not None and \
-                    (audio_data := additional.get(SavedDataDeck.AUDIO_DATA)):
+            if (
+                additional := card_page.get(SavedDataDeck.ADDITIONAL_DATA)
+            ) is not None and (audio_data := additional.get(SavedDataDeck.AUDIO_DATA)):
                 saving_object.append(audio_data)
         return saving_object
 

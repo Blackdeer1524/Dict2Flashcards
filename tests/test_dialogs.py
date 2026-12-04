@@ -33,11 +33,16 @@ def test_capture_delivered_from_background_thread(window, qtbot, qapp):
     worker = threading.Thread(target=lambda: window.captured.emit("sentence"))
     worker.start()
     worker.join()
-    qtbot.waitUntil(lambda: any(text.toPlainText() == "captured text" for _, text in window.editor.sentences))
+    qtbot.waitUntil(
+        lambda: any(
+            text.toPlainText() == "captured text" for _, text in window.editor.sentences
+        )
+    )
 
 
 def test_startup_directory_cancellation(qtbot, environment, monkeypatch):
     from src.ui.window import App
+
     config, plugins, chains = environment
     config["directories"]["media_dir"] = ""
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: "")

@@ -1,5 +1,5 @@
 # Dict2Flashcards
-Sentence-mining app written in Python using Tkinter.
+Sentence-mining app written in Python using PySide6 (Qt 6 Widgets), managed with uv.
 
 # Structure
 * [Demonstration](#demonstration)
@@ -41,26 +41,42 @@ Hotkey: **Ctrl + V**
 
 If you use Anki, then choose `<Anki profile name>/collection.media`. Keep in mind that media files aren't shared across profiles. So if you want to create cards for another profile, make sure that you also change `media storage` in `File > Change downloaded media storage`.
 
-## [Windows](#installation)
-1. Install [Python3.11+](https://www.python.org/downloads/) and add it in PATH.
-2. Open downloaded directory with `main.pyw` in it.
-3. Open command line in this directory
-4. Run `pip install -r installation/win/requirements.txt` to install required libraries
+## Windows and Linux
 
-## [Linux](#installation)
-1. Install Python3.11+
-   * `sudo apt install python3.11`
-2. Install Tkinter
-   * `sudo apt install python3-tk`
-3. Install PyGObject
-   * `sudo apt install python3-gi`
-4. Install required libraries
-   * `pip3 install -r installation/linux/requirements.txt`
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.11 or newer.
+2. Open a terminal in the project directory and run `uv sync --locked`.
+3. Launch with `uv run main.pyw`.
+
+Qt provides widgets, clipboard images, drag and drop, and audio playback. No
+Tkinter, GTK, or PyGObject installation is required. Linux still needs the system
+libraries required by Qt's display platform and multimedia backend. Global
+shortcuts use `pynput` on Windows and Linux/X11; native Wayland capture is limited.
+If capture cannot start, the app reports it in the status bar and remains usable.
+
+The compact main window keeps card fields, sentence selection, and audio in one
+column, with image search one click away. The saved-card browser uses the same editor. Closing image selection applies the
+selected images; failed saves leave the dialog open and retain previous files.
 
 # [Launch](#structure)
-To launch this app, open command line in the directory where `main.pyw` is located and run
-* if you are on Windows: `python main.pyw`
-* if you are on Linux: `python3 main.pyw`
+
+```sh
+uv run main.pyw
+```
+
+Dependencies are defined in `pyproject.toml` and pinned in `uv.lock`. `uv sync`
+includes development tools; use `uv sync --locked --no-dev` for a runtime-only
+installation. The files under `installation/*/requirements.txt` are generated
+compatibility exports, not the source of dependency versions.
+
+To run regression tests without a display:
+
+```sh
+QT_QPA_PLATFORM=offscreen uv run pytest
+```
+
+On Windows, set `QT_QPA_PLATFORM=offscreen` in the environment before running
+`uv run pytest`. The query-language checks can also run with
+`uv run python -m src.app_utils.query_language.test_query_lang`.
 
 # [Hotkeys](#structure)
 ## [Local](#hotkeys)
@@ -266,16 +282,26 @@ To create a format processor, create a python file inside **./src/plugins/saving
 
 ## [Themes](#plugins)
 To create a theme, create a python file inside **./src/plugins/themes/** with the following protocol:
-  * label_cfg: dict - Tkinter Label widget config, compatable with Text widget
-  * button_cfg: dict - Tkinter Button widget config
-  * text_cfg: dict - Tkinter Text widget config
-  * entry_cfg: dict - Tkinter Entry widget config
-  * checkbutton_cfg: dict - Tkinter Checkbutton widget config
-  * toplevel_cfg: dict - Tkinter Toplevel widget config
-  * root_cfg: dict - Tkinter Tk config
-  * frame_cfg: dict - Tkinter Frame widget config
-  * option_menu_cfg: dict - Tkinter OptionMenu widget config
-  * option_submenus_cfg: dict - config used to configure submenus of OptionMenu
+
+Theme plugins retain the same dictionary attributes:
+
+| Attribute | Qt role |
+| --- | --- |
+| `label_cfg` | Labels |
+| `button_cfg` | Push buttons |
+| `text_cfg` | Text editors and selection colors |
+| `entry_cfg` | Single-line editors |
+| `checkbutton_cfg` | Checkboxes |
+| `toplevel_cfg` | Dialogs |
+| `root_cfg` | Application palette |
+| `frame_cfg` | Groups |
+| `option_menu_cfg` | Parser selectors |
+| `option_submenus_cfg` | Menus |
+
+The adapter accepts the existing `bg`/`background`, `fg`/`foreground`,
+`selectbackground`, `selectforeground`, tuple/list fonts, and common `relief`
+values. Toolkit-specific options without a Qt equivalent are ignored. Themes
+must not import the old GUI toolkit to construct their dictionaries.
 
 ## [Language packages](#plugins)
 To create a language package, create a python file inside **./src/plugins/language_packages/** with the protocol listed inside 

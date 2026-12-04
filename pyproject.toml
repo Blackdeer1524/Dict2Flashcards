@@ -1,0 +1,26 @@
+[project]
+name = "dict2flashcards"
+version = "0.2.0"
+description = "A plugin-based Qt sentence-mining and flashcard editor"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {file = "LICENSE"}
+dependencies = [
+    "beautifulsoup4>=4.11,<5",
+    "genanki>=0.13,<1",
+    "pynput>=1.8,<2",
+    "PySide6>=6.8,<7",
+    "requests>=2.32,<3",
+    "typing-extensions>=4.4,<5",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "pytest-qt>=4.4,<5"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "src/app_utils/query_language/test_query_lang.py"]
+pythonpath = ["."]
+qt_api = "pyside6"

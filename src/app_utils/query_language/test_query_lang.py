@@ -1,8 +1,8 @@
 from itertools import chain
 from typing import Any, Generator, Iterable
 
-from app_utils.query_language.exceptions import ResultPrint
-from app_utils.query_language.query_processing import get_card_filter
+from src.app_utils.query_language.exceptions import ResultPrint
+from src.app_utils.query_language.query_processing import get_card_filter
 
 
 def assert_result(query: str,

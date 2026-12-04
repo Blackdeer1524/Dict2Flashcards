@@ -333,18 +333,20 @@ class CardGeneratorsChain(CardGeneratorProtocol):
             self._config.update_config(enum_name)
             current_generator_results = generator.get(query, additional_filter)
         
-            for i, parser_result in enumerate(current_generator_results):
+            filtered_results = []
+            for parser_result in current_generator_results:
                 if self.config["error verbosity"] == "silent":
                     object.__setattr__(parser_result, "error_message", "")
                 elif self.config["error verbosity"] == "if found" and not parser_result.result and parser_result.error_message:
-                    current_generator_results.pop(i)
+                    continue
                 if generator.parser_info.parser_t == ParserType.chain:
                     hierarchical_name = f"::{enum_name}{parser_result.parser_info.name}"
                 else: 
                     hierarchical_name = f"::{enum_name}"
                 object.__setattr__(parser_result.parser_info, "name",  hierarchical_name)
-            res.extend(current_generator_results)
-            if self.config["query type"] == "first found" and res[0].result:
+                filtered_results.append(parser_result)
+            res.extend(filtered_results)
+            if self.config["query type"] == "first found" and any(item.result for item in filtered_results):
                 break
         return res
 
@@ -383,7 +385,7 @@ class ChainOfGenerators(WrappedBatchGeneratorProtocol[BATCH_T]):
                                    name_config_pairs=[(parser_name, config) for parser_name, config in
                                                        zip(requested_chain_info["chain"], parser_configs)])
 
-    def get(self, word: str, card_data: CardFormat) -> Generator[list[GeneratorReturn[BATCH_T]], int, list[GeneratorReturn[BATCH_T]]]:
+    def get(self, word: str, card_data: CardFormat | None = None) -> Generator[list[GeneratorReturn[BATCH_T]], int, list[GeneratorReturn[BATCH_T]]]:
         batch_size = yield  # type: ignore
         
         res: list[GeneratorReturn[BATCH_T]] = []
@@ -391,7 +393,9 @@ class ChainOfGenerators(WrappedBatchGeneratorProtocol[BATCH_T]):
         yielded_once_flag = False
         for i, (enum_name, batch_generator) in enumerate(self.enum_name2batch_generator.items()):
             self._config.update_config(enum_name)
-            generator = batch_generator.get(word, card_data)
+            # Image plugins accept only the query; sentence/audio plugins also
+            # accept card data. Preserve that distinction through nested chains.
+            generator = batch_generator.get(word) if card_data is None else batch_generator.get(word, card_data)
             next(generator)  # it is guaranteed that it will start without errors
 
             threw_exception_flag = False
@@ -418,13 +422,16 @@ class ChainOfGenerators(WrappedBatchGeneratorProtocol[BATCH_T]):
                     else:
                         continue
 
-                if i == len(self.enum_name2batch_generator) - 1:
+                if threw_exception_flag and (i == len(self.enum_name2batch_generator) - 1
+                                              or self.config["query type"] == "first found"):
                     return res
                 batch_size = yield res
                 yielded_once_flag = True
                 total_length = 0
                 res = []
-            if yielded_once_flag and self.config["query type"] == "first found":
+                if threw_exception_flag:
+                    break
+            if (yielded_once_flag or total_length) and self.config["query type"] == "first found":
                 break
         return res
 

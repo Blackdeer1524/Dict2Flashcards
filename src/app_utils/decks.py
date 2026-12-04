@@ -97,6 +97,13 @@ class Deck(PointerList[tuple[str, Card], tuple[str, Card]]):
     def get_deck(self) -> list[tuple[str, Card]]:
         return self._data
 
+    def insert_cards(self, cards: list[tuple[str, Card]]) -> None:
+        """Insert prepared lookup results before the displayed card."""
+        position = min(max(self._pointer_position, 0), len(self))
+        self._data[position:position] = cards
+        self._pointer_position = position - 1
+        self._cards_left = len(self) - position
+
     def save(self) -> None:
         with open(self.deck_path, "w", encoding="utf-8") as deck_file:
             json.dump(self._data, deck_file, cls=FrozenDictJSONEncoder)

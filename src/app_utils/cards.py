@@ -1,4 +1,5 @@
 from typing import Any, Callable, Union
+from collections.abc import Mapping
 
 from ..consts.card_fields import CardFields
 from .storages import FrozenDict
@@ -31,11 +32,11 @@ class Card(FrozenDict):
             for key in current_item:
                 cur_prefix = f"{cur_stage_prefix}{tag_processor(key)}{sep}"
 
-                if isinstance((value := current_item[key]), dict):
+                if isinstance((value := current_item[key]), Mapping):
                     traverse_tags_dict(res_container, value, cur_prefix)
                 elif isinstance(value, list):
                     for item in value:
-                        if isinstance(item, dict):
+                        if isinstance(item, Mapping):
                             traverse_tags_dict(res_container, item, cur_prefix)
                         else:
                             res_container.append(f"{cur_prefix}{tag_processor(item)}")

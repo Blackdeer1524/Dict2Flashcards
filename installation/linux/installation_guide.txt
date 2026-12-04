@@ -1,22 +1,8 @@
-* sudo apt install python3.11
-* sudo apt install python3-tk
-* sudo apt install python3-gi
-* pip3 install -r installation/linux/requirements.txt
+Install uv: https://docs.astral.sh/uv/getting-started/installation/
+From the project directory:
+    uv sync --locked
+    uv run main.pyw
 
-==================
-[Dev] 
-
-!!Assuming that venv folder is at the project root!!
-Setting up virtual environment:
-   1) open project folder
-   
-   2) cd ./venv/lib/python3.11/
-
-   !!you may also have to find tkitner and gi location yourself!!
-   
-   3) ln -s /usr/lib/python3.11/tkinter tkinter
-   
-   4) cd ../../..
-   
-   5) ln -s /usr/lib/python3/dist-packages/gi gi
-==================
+Python 3.11+ is required. uv can install Python if it is not already available.
+Qt handles the UI, images, clipboard, and audio. No Tk or GTK bindings are needed.
+Global keyboard capture requires an accessible X11 display; Wayland support is limited.

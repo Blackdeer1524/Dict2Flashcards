@@ -1,81 +1,107 @@
-"""
-Credits:
-    https://github.com/Rascalov/Anki-Simple-Forvo-Audio
-"""
+"""Forvo pronunciation plugin, retaining the get(word, card_data) protocol.
 
-
+Original implementation credits: https://github.com/Rascalov/Anki-Simple-Forvo-Audio
+"""
 import re
-
-import requests.utils
+from urllib.parse import quote
 
 from .. import config_management, parsers_return_types
 from .consts import _PLUGIN_LOCATION, _PLUGIN_NAME
-from .page_processing import get_audio_link, get_forvo_page
+from .page_processing import get_forvo_audio_link, get_forvo_page
 
 _CONFIG_DOCS = """
 language_code
-    audio language to fetch
+    Audio language to fetch (for example en, de, or ru).
     type: string
 
 timeout
-    request timeout in seconds.
+    Request timeout in seconds.
     default value: 1
 """
 
 _VALIDATION_SCHEME = {
     "language_code": ("en", [str], []),
-    "timeout": (1, [int, float], [])
+    "timeout": (1, [int, float], []),
 }
 
 config = config_management.LoadableConfig(config_location=_PLUGIN_LOCATION,
                                           validation_scheme=_VALIDATION_SCHEME,
                                           docs=_CONFIG_DOCS)
 
+# Cache parsed recordings, not mutable HTML nodes or generator positions.
 CACHED_RESULT = {}
-
-REMOVE_SPACES_PATTERN = re.compile(r"\s+", re.MULTILINE)
+REMOVE_SPACES_PATTERN = re.compile(r"\s+")
 
 
 def remove_spaces(string: str) -> str:
-    return re.sub(REMOVE_SPACES_PATTERN, " ", string.strip())
+    return REMOVE_SPACES_PATTERN.sub(" ", string.strip())
+
+
+def _pronunciations(soup, language):
+    section = soup.find(id=f"language-container-{language}")
+    if section is None:
+        return [], f"[{_PLUGIN_NAME}] No pronunciation section for language '{language}'."
+    lists = section.select("ul.pronunciations-list")
+    if not lists:
+        first_list = section.find("ul")
+        lists = [first_list] if first_list is not None else []
+    records, seen, malformed = [], set(), 0
+    for listing in lists:
+        for item in listing.find_all("li"):
+            # Ignore voting, navigation, and unrelated list entries.
+            controls = ([item] if item.has_attr("onclick") else []) + item.select("[onclick]")
+            if not any(re.search(r"\bPlay\s*\(", control.get("onclick", ""))
+                       for control in controls):
+                continue
+            try:
+                url = get_forvo_audio_link(item)
+            except ValueError:
+                malformed += 1
+                continue
+            if url in seen:
+                continue
+            seen.add(url)
+            info = []
+            for selector in (".info", ".from"):
+                element = item.select_one(selector)
+                text = remove_spaces(element.get_text(" ", strip=True)) if element is not None else ""
+                if text and not any(text in existing for existing in info):
+                    info.append(text)
+            records.append((url, "\n".join(info)))
+    error = f"[{_PLUGIN_NAME}] Skipped {malformed} malformed pronunciation(s)." if malformed else ""
+    if not records and not error:
+        error = f"[{_PLUGIN_NAME}] No playable pronunciations found for language '{language}'."
+    return records, error
+
 
 def get(word: str, card_data: dict) -> parsers_return_types.AUDIO_SCRAPPER_RETURN_T:
-    global CACHED_RESULT
-
-    word_with_lang_code = "{} {}".format(word, config["language_code"])
-
-    if (audioListLis := CACHED_RESULT.get(word_with_lang_code)) is None:
-        wordEncoded = requests.utils.requote_uri(word)
-        forvoPage, error_message = get_forvo_page("https://forvo.com/word/" + wordEncoded, timeout=config["timeout"])
-        if error_message:
-            return [], error_message
-        speachSections = forvoPage.select("div#language-container-" + config["language_code"])
-        if not len(speachSections):
-            return [], f"[{_PLUGIN_NAME}] Word not found (Language Container does not exist!)"
-        speachSections = forvoPage.select_one("div#language-container-" + config["language_code"])
-        audioListUl = speachSections.select_one("ul")
-        if audioListUl is None or not len(audioListUl.findChildren(recursive=False)):
-            return [], f"[{_PLUGIN_NAME}] Word not found (Language Container exists, but audio not found)"
-        if(config["language_code"] == "en"):
-            audioListLis = forvoPage.select("li[class*=en_]")
-        else:
-            audioListLis = audioListUl.find_all("li")
-
-        if audioListLis:
-            CACHED_RESULT[word_with_lang_code] = audioListLis
-
-    audio_batch: list[tuple[str, str]] = []
+    word = remove_spaces(word)
+    if not word:
+        return [], f"[{_PLUGIN_NAME}] Empty pronunciation query."
+    language = config["language_code"].strip()
+    key = (word, language)
+    cached = CACHED_RESULT.get(key)
+    if cached is None:
+        soup, error = get_forvo_page(f"https://forvo.com/word/{quote(word, safe='')}/", timeout=config["timeout"])
+        if error:
+            return [], error
+        if soup is None:
+            return [], f"[{_PLUGIN_NAME}] No pronunciation page returned."
+        records, error = _pronunciations(soup, language)
+        if not records:
+            return [], error
+        cached = (tuple(records), error)
+        CACHED_RESULT[key] = cached
+    records, error = cached
     batch_size = yield
-    for li in audioListLis:
-        if (r := li.find("div")) is not None and (onclick := r.get("onclick")) is not None:
-            audio_link = get_audio_link(onclick)
-            by_whom_data = li.find("span", {"class": "info"})
-            by_whom_data = remove_spaces(by_whom_data.text) if by_whom_data is not None else ""
-            from_data = li.find("span", {"class": "from"})
-            from_data = remove_spaces(from_data.text) if from_data is not None else ""
-            additional_info = (f"{by_whom_data}\n{from_data}") if from_data is not None else ""
-            audio_batch.append((audio_link, additional_info))
-            if len(audio_batch) == batch_size:
-                batch_size = yield audio_batch, ""
-                audio_batch = []
-    return audio_batch, ""
+    position = 0
+    while position < len(records):
+        if not isinstance(batch_size, int) or batch_size <= 0:
+            raise ValueError("Forvo batch size must be a positive integer")
+        batch = list(records[position:position + batch_size])
+        position += len(batch)
+        if position == len(records):
+            return batch, error
+        batch_size = yield batch, error
+        error = ""
+    return [], error

@@ -1,5 +1,4 @@
-from src.app_layout import App
+from src.app_layout import main
 
 if __name__ == "__main__":
-    root = App()
-    root.mainloop()
+    raise SystemExit(main())

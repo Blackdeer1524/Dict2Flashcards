@@ -35,7 +35,7 @@ def save(deck: app_utils.decks.SavedDataDeck,
                 audios = " ".join([audio_names_wrapper(name) for name in audio_data[app_utils.decks.SavedDataDeck.AUDIO_SAVING_PATHS]])
             hierarchical_prefix = additional.get(app_utils.decks.SavedDataDeck.HIERARCHICAL_PREFIX, "")
 
-        sentence_example = card_data.get(consts.CardFields.sentences, [""])[0]
+        sentence_example = (card_data.get(consts.CardFields.sentences) or [""])[0]
         saving_word = card_data.get(consts.CardFields.word, "")
         definition = card_data.get(consts.CardFields.definition, "")
         dict_tags = card_data.get_str_dict_tags(card_data=card_data,
@@ -43,7 +43,7 @@ def save(deck: app_utils.decks.SavedDataDeck,
                                                 sep="::",
                                                 tag_processor=lambda tag: app_utils.string_utils.remove_special_chars(tag, sep="_"))
 
-        user_tags = card_data.get(app_utils.decks.SavedDataDeck.USER_TAGS, "")
+        user_tags = (additional or {}).get(app_utils.decks.SavedDataDeck.USER_TAGS, "")
         if hierarchical_prefix:
             user_tags = " ".join((f"{hierarchical_prefix}::{tag}" for tag in user_tags.split()))
         tags = f"{dict_tags} {user_tags}"

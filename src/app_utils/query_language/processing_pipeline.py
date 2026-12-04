@@ -287,7 +287,7 @@ def logic_factory(operator: str) -> T_unary_op | T_binary_op:
                       mapping: Mapping):
         x_computed = False if x is None else x.compute(mapping)
         if isinstance(x_computed, LIST_LIKE_TYPES):
-            return (not item for item in x)
+            return (not item for item in x_computed)
         return not x_computed
 
     def operator_and(x: Iterable[Computable] | Computable,
@@ -589,15 +589,13 @@ class FieldDataGetter(Computable):
                 current_key = current_key[len(DIGIT_FORCE_PREFIX):]
                 if current_key.lstrip("-").isdigit() and isinstance(entry, (list, tuple)):
                     current_key = int(current_key)
-                    if len(entry) > current_key:
+                    if -len(entry) <= current_key < len(entry):
                         traverse_recursively(entry[current_key], chain_index + 1)
                     return
                 elif current_key.lstrip("-").isdecimal():
                     current_key = float(current_key)
 
             if current_key == FieldDataGetter.ANY_FIELD:
-                if result is None:
-                    result = []
                 if isinstance(entry, Mapping):
                     for value in entry.values():
                         traverse_recursively(value, chain_index + 1)
@@ -616,6 +614,8 @@ class FieldDataGetter(Computable):
                 traverse_recursively(val, chain_index + 1)
 
         traverse_recursively(mapping)
+        if result is None and self.ANY_FIELD in self.query_chain:
+            return []
         return result
 
 

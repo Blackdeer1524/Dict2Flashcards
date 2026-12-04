@@ -176,7 +176,7 @@ def save(
         tags.extend(dict_tags)
 
         if config["merge picked sentences in one card"]:
-            sentence_example = "<br>|<br>".join(
+            sentence_example = "<br>:|:<br>".join(
                 card_data.get(consts.CardFields.sentences, [""])
             )
             note = genanki.Note(

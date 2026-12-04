@@ -88,8 +88,8 @@ MERGING_RESULTING_MODEL = genanki.Model(
 <script>
 function split_and_pick(id) {
     const element = document.getElementById(id);
-    if (element.innerHTML.includes('|')) {
-        const options = element.innerHTML.split('|');
+    if (element.innerHTML.includes(':|:')) {
+        const options = element.innerHTML.split(':|:');
         element.innerHTML = options[Math.floor(Math.random() * options.length)];
     }
 }

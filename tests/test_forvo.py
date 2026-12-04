@@ -25,6 +25,7 @@ def forvo(tmp_path, monkeypatch):
     package.__path__ = [str(tmp_path)]
     monkeypatch.setitem(sys.modules, name, package)
     main = importlib.import_module(name + ".main")
+    main.config["browser_fallback"] = False
     processing = importlib.import_module(name + ".page_processing")
     yield SimpleNamespace(main=main, processing=processing)
     for key in list(sys.modules):
@@ -184,3 +185,49 @@ def test_forvo_playback_control_can_use_different_elements(forvo, monkeypatch, t
     result = getter(forvo).get(1, word="test", card_data={})[0]
     assert result.result == [("https://audio00.forvo.com/mp3/valid.mp3", "")]
     assert not result.error_message
+
+
+def browser_fallback(forvo, monkeypatch, response):
+    browser = ModuleType(forvo.main.__package__ + ".browser")
+    browser.rendered_pronunciations = Mock(return_value=response)
+    monkeypatch.setitem(sys.modules, browser.__name__, browser)
+    forvo.main.config["browser_fallback"] = True
+    return browser.rendered_pronunciations
+
+
+def test_forvo_browser_fallback_returns_recordings_and_keeps_batch_protocol(forvo, monkeypatch):
+    monkeypatch.setattr(forvo.main, "get_forvo_page", lambda *args, **kwargs: (None, "HTTP 403"))
+    records = [("https://audio00.forvo.com/mp3/first.mp3", "Alice"),
+               ("https://audio00.forvo.com/mp3/second.mp3", "Bob")]
+    render = browser_fallback(forvo, monkeypatch, (records, ""))
+    generator = getter(forvo)
+    assert generator.get(1, word="test", card_data={})[0].result == records[:1]
+    assert generator.get(2, word="test", card_data={})[0].result == records[1:]
+    render.assert_called_once_with("test", "en", forvo.main.config["browser_timeout"])
+    assert getter(forvo).get(5, word="test", card_data={})[0].result == records
+    render.assert_called_once()
+
+
+@pytest.mark.parametrize("status", [404, 429])
+def test_forvo_missing_words_and_rate_limits_do_not_open_browser(forvo, monkeypatch, status):
+    monkeypatch.setattr(forvo.main, "get_forvo_page", lambda *args, **kwargs: (None, f"HTTP {status}"))
+    render = browser_fallback(forvo, monkeypatch, ([], ""))
+    assert f"HTTP {status}" in getter(forvo).get(1, word="test", card_data={})[0].error_message
+    render.assert_not_called()
+
+
+def test_forvo_browser_failure_can_be_retried(forvo, monkeypatch):
+    monkeypatch.setattr(forvo.main, "get_forvo_page", lambda *args, **kwargs: (None, "HTTP 403"))
+    render = browser_fallback(forvo, monkeypatch, ([], "Verification timed out"))
+    assert "Verification timed out" in getter(forvo).get(1, word="test", card_data={})[0].error_message
+    render.return_value = ([("https://audio00.forvo.com/mp3/retry.mp3", "speaker")], "")
+    assert getter(forvo).get(1, word="test", card_data={})[0].result
+    assert render.call_count == 2
+
+
+def test_forvo_javascript_page_uses_browser_fallback(forvo, monkeypatch):
+    monkeypatch.setattr(forvo.main, "get_forvo_page", lambda *args, **kwargs: (page("<html></html>"), ""))
+    records = [("https://audio00.forvo.com/mp3/rendered.mp3", "speaker")]
+    render = browser_fallback(forvo, monkeypatch, (records, ""))
+    assert getter(forvo).get(1, word="test", card_data={})[0].result == records
+    render.assert_called_once()

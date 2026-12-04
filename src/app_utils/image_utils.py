@@ -6,12 +6,24 @@ from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QIcon, QImage, QKeySequence, QPixmap, QShortcut
-from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QDialog, QHBoxLayout, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMessageBox, QPushButton,
-                               QVBoxLayout)
+                               QStyledItemDelegate, QToolButton, QVBoxLayout)
 
 from ..plugins_loading.wrappers import ExternalDataGenerator
 from ..ui.media import fetch_bytes, save_images, scaled_image
+
+
+class _ImageTileDelegate(QStyledItemDelegate):
+    # Each tile is rendered by its tool button, including its selection counter.
+    def paint(self, painter, option, index):
+        pass
+
+    def sizeHint(self, option, index):
+        return index.data(Qt.ItemDataRole.SizeHintRole)
+
+    def updateEditorGeometry(self, editor, option, index):
+        editor.setGeometry(option.rect)
 
 
 class ImageSearch(QDialog):
@@ -47,9 +59,16 @@ class ImageSearch(QDialog):
         layout.addLayout(search)
         self.list = QListWidget()
         self.list.setViewMode(QListWidget.ViewMode.IconMode)
+        self.list.setMovement(QListWidget.Movement.Static)
+        self.list.setDragDropMode(QAbstractItemView.DragDropMode.NoDragDrop)
+        self.list.setAcceptDrops(False)
+        self.list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.list.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.list.setIconSize(QSize(self.config["show_image_width"] or 250,
                                     self.config["show_image_height"] or 200))
+        self.list.setGridSize(self.list.iconSize() + QSize(16, 36))
+        self.list.setItemDelegate(_ImageTileDelegate(self.list))
+        self.list.itemChanged.connect(self._selection_changed)
         layout.addWidget(self.list, 1)
         self.status = QLabel()
         self.status.setWordWrap(True)
@@ -83,9 +102,34 @@ class ImageSearch(QDialog):
         thumb = scaled_image(image, self.config["show_image_width"], self.config["show_image_height"] or 200)
         item = QListWidgetItem(QIcon(QPixmap.fromImage(thumb)), "")
         item.setToolTip(source)
-        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+        item.setSizeHint(self.list.gridSize())
         item.setCheckState(Qt.CheckState.Checked if selected else Qt.CheckState.Unchecked)
         self.list.addItem(item)
+        tile = QToolButton()
+        tile.setFixedSize(self.list.gridSize())
+        tile.setText(str(len(self.images)))
+        tile.setToolTip(source)
+        tile.setAccessibleName(f"Image {len(self.images)}")
+        tile.setCheckable(True)
+        tile.setChecked(selected)
+        tile.setIcon(item.icon())
+        tile.setIconSize(self.list.iconSize())
+        tile.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        tile.setAutoFillBackground(True)
+        tile.setStyleSheet("""
+            QToolButton { border: 2px solid transparent; border-radius: 3px;
+                          padding: 2px; font-size: 16px; font-weight: bold; }
+            QToolButton:checked { color: #ff2525; border-color: #ff2525; }
+        """)
+        tile.toggled.connect(lambda checked: item.setCheckState(
+            Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked))
+        self.list.setItemWidget(item, tile)
+
+    def _selection_changed(self, item):
+        tile = self.list.itemWidget(item)
+        if tile is not None:
+            tile.setChecked(item.checkState() == Qt.CheckState.Checked)
 
     def restart(self):
         if not self.query.text().strip():

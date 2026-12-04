@@ -295,8 +295,8 @@ class App(QMainWindow):
                 return
             data = self.editor.collect()
             mode = self.config["app"]["audio_autochoose_mode"]
-            explicit = any(self.editor.audio_model.item(i).checkState() == Qt.CheckState.Checked
-                           for i in range(self.editor.audio_model.rowCount()))
+            explicit = any(item.checkState() == Qt.CheckState.Checked
+                           for item in self.editor.audio_items())
             dictionary = data.get(F.audio_links, [])
             external = self.session.generators["audio"]
             needs_external = (not explicit and external is not None and

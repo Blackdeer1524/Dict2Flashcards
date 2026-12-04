@@ -13,6 +13,15 @@ from src.plugins_loading.wrappers import BatchGeneratorWrapper, WebCardGenerator
 from src.plugins_management.config_management import Config
 
 
+def pytest_addoption(parser):
+    parser.addoption("--run-browser", action="store_true", help="Run the Qt WebEngine JavaScript integration check")
+    parser.addoption("--run-google-live", action="store_true", help="Run a real Google Images search and image download; may require verification")
+    parser.addoption("--google-query", default="ellipse", help="Query for the live Google Images acceptance test")
+    parser.addoption("--run-forvo-live", action="store_true", help="Run a real Forvo search and audio download; may require verification")
+    parser.addoption("--forvo-query", default="test", help="Query for the live Forvo acceptance test")
+    parser.addoption("--forvo-language", default="en", help="Language for the live Forvo acceptance test")
+
+
 class MemoryConfig(Config):
     def save(self):
         pass

@@ -188,7 +188,18 @@ LoadableConfig(config_location: str,
                validation_scheme: dict[Any, tuple[Any, Sequence[Type], Sequence[Any]]],
                docs: str)
 ```
-* config_location has to be os.path.dirname(\__file__)
+* `config_location` remains `os.path.dirname(__file__)`. `LoadableConfig` stores
+  plugin settings under `configurations/plugins/`, mirroring the path under
+  `src/plugins/`. For example:
+  * `src/plugins/parsers/audio/web/forvo/` → `configurations/plugins/parsers/audio/web/forvo/config.json`
+  * `src/plugins/parsers/word/web/cambridge/` → `configurations/plugins/parsers/word/web/cambridge/config.json`
+  * `src/plugins/saving/format_processors/anki_package/` → `configurations/plugins/saving/format_processors/anki_package/config.json`
+
+Existing plugin-local settings are moved automatically on load. If both versions
+exist, the centralized settings are used; differing old settings are preserved
+as `config.legacy.json` (or a numbered variant) in the same configuration folder.
+Application and chain configuration paths stay as configured.
+
 * validation_scheme:
 ```
 {
@@ -224,10 +235,16 @@ To register a local dictionary, create a python file inside **./src/plugins/pars
     * function that returns list of [CardFormat](#cardformat) accompanied with error message in response to a given query
 
 ### [Sentence parsers](#parsers)
+Select `[web] llm_prompt` and click **Add sentences** to prepare a prompt for an
+LLM using the current sentence-search word and the card's edited definition.
+The prompt appears as one sentence that you can copy into your preferred LLM;
+this plugin runs locally and makes no LLM requests. Set `sentence_count` in its
+configuration to change how many example sentences the prompt asks for (default: 5).
+
 To create a sentence parser, create a python file inside **./src/plugins/parsers/sentence/** with the following protocol:
   * `config: LoadableConfig`
     * plugin config
-  * `get(word: str) -> SentenceGenerator` 
+  * `get(word: str, card_data: dict) -> SentenceGenerator`
     [SentenceGenerator](#SentenceGenerator)
 
 ### [Image parsers](#parsers)
@@ -237,6 +254,26 @@ To create an image parser, create a python file inside **./src/plugins/parsers/i
   * `get(word: str) -> ImageGenerator` 
     * [ImageGenerator](#ImageGenerator)
  
+Google Images first tries its HTTP search page, then uses the bundled Qt
+WebEngine browser in the background when Google requires JavaScript. A window
+appears only if Google requests verification, consent, or sign-in; complete that
+step in the window, and the search resumes in the background. Its separate profile is stored under
+`configurations/browser_profiles/google_images` so the session can be reused.
+The plugin settings `browser_fallback` (default `true`) and `browser_timeout`
+(default `120` seconds) control this behavior; `timeout` remains the HTTP timeout.
+Google rate limits are reported without launching another request in a browser.
+
+To verify Google search against the real service, including downloading and
+saving an image returned for the query:
+
+```sh
+uv run pytest -s tests/test_google_browser.py --run-google-live --google-query ellipse
+```
+
+This test fails if Google supplies no results or none of its returned images can
+be downloaded. It may open a verification window. The separate
+`--run-browser` option checks JavaScript rendering with a local test page.
+
 ### [Audio getters](#parsers)
 #### [web](#audio-getters)
 To register web audio getter, create a python file inside **./src/plugins/parsers/audio/web/** with the following protocol:
@@ -244,6 +281,26 @@ To register web audio getter, create a python file inside **./src/plugins/parser
     * plugin config
   * `get(word: str, card_data: dict) -> AudioGenerator` 
     * [AudioGenerator](#AudioGenerator)
+
+Forvo first requests the pronunciation page over HTTP. If it receives a browser
+verification page or needs JavaScript, it uses the bundled Qt browser in the
+background and returns recordings to the audio panel once they are ready. A
+window appears only when verification or sign-in needs your input, then hides
+when that step clears. Its separate session is stored
+under `configurations/browser_profiles/forvo`. The plugin settings
+`browser_fallback` (default `true`) and `browser_timeout` (default `120` seconds)
+control the fallback; `timeout` remains the HTTP timeout. Missing word pages
+(HTTP 404) and rate limits (HTTP 429) are reported without opening the browser.
+
+To verify real Forvo search, audio panel pagination and selection, downloading,
+saving, and decoding a returned recording:
+
+```sh
+uv run pytest -s tests/test_forvo_browser.py --run-forvo-live --forvo-query test --forvo-language en
+```
+
+This test uses the real provider and may open a verification window. The separate
+`--run-browser` option checks the browser flow with a local pronunciation page.
 
 #### [Local](#audio-getters)
 To register folder with audio files, create a python file inside **./src/plugins/parsers/audio/local/** with the following protocol:

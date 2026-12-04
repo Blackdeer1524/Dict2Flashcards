@@ -116,8 +116,20 @@ from src.consts import ParserType, TypedParserName
 from src.consts.paths import ROOT_DIR
 from src.plugins_loading.wrappers import ExternalDataGenerator
 from unittest.mock import Mock, patch
+assert 'llm_prompt' in plugins.web_sent_parsers.loaded
+prompt_generator = ExternalDataGenerator(plugins.get_sentence_parser(TypedParserName(ParserType.web, 'llm_prompt'), {}))
+prompt_result = prompt_generator.get(1, word='bank', card_data={'definition': 'the land beside a river'})
+assert len(prompt_result[0].result) == 1
+assert 'Definition: the land beside a river' in prompt_result[0].result[0]
 config = load_configuration()
 root = Path(ROOT_DIR)
+for name, module in tuple(sys.modules.items()):
+    if name.startswith('src.plugins.') and name.endswith('.main') and hasattr(module, 'config'):
+        relative = Path(module.__file__).parent.relative_to(root / 'src/plugins')
+        expected = root / 'configurations/plugins' / relative / 'config.json'
+        assert Path(module.config._conf_file_path) == expected, name
+        assert expected.is_file(), name
+assert not list((root / 'src/plugins').rglob('config.json'))
 deck = root / 'input.json'
 deck.write_text(json.dumps([['[custom]', {'word': 'first', 'examples': ['sentence']}]]))
 config['directories'] = {'media_dir': str(root), 'last_open_file': str(deck), 'last_save_dir': str(root)}

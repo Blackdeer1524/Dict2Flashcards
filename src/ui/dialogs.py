@@ -6,8 +6,8 @@ from uuid import uuid4
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDialogButtonBox,
-                               QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QMessageBox, QPlainTextEdit, QPushButton, QSplitter,
+                               QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
+                               QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy, QSplitter,
                                QTableView, QVBoxLayout, QWidget)
 
 from ..app_utils.decks import CardStatus, SavedDataDeck as S
@@ -47,9 +47,11 @@ class ConfigDialog(QDialog):
         docs.setReadOnly(True)
         splitter.addWidget(self.text)
         splitter.addWidget(docs)
-        layout.addWidget(splitter)
+        layout.addWidget(splitter, 1)
         self.error = QLabel()
         self.error.setWordWrap(True)
+        self.error.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        self.error.hide()
         layout.addWidget(self.error)
         row = QHBoxLayout()
         restore = QPushButton(app.lang.configuration_window_restore_defaults_button_text)
@@ -72,6 +74,7 @@ class ConfigDialog(QDialog):
                 raise ValueError(str(errors))
         except (ValueError, TypeError) as exc:
             self.error.setText(str(exc))
+            self.error.show()
             return
         self.saving = True
         self.setEnabled(False)
@@ -91,6 +94,7 @@ class ConfigDialog(QDialog):
             self.saving = False
             self.setEnabled(True)
             self.error.setText(message)
+            self.error.show()
         self.app.jobs.submit(action, done, failed)
 
     def reject(self):
@@ -196,6 +200,12 @@ class SavedBrowser(QDialog):
         self.setModal(True)
         layout = QVBoxLayout(self)
         splitter = QSplitter()
+        splitter.setHandleWidth(10)
+        splitter.setChildrenCollapsible(False)
+        splitter.setStyleSheet("""
+            QSplitter::handle:horizontal { background: palette(mid); margin: 0 2px; }
+            QSplitter::handle:horizontal:hover { background: palette(highlight); }
+        """)
         layout.addWidget(splitter)
         self.model = QStandardItemModel(self)
         self.model.setHorizontalHeaderLabels([app.lang.word_text_placeholder, app.lang.definition_text_placeholder,
@@ -205,6 +215,7 @@ class SavedBrowser(QDialog):
                 self._append_row(index, page[S.CARD_DATA])
         self.table = QTableView()
         self.table.setModel(self.model)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -213,6 +224,7 @@ class SavedBrowser(QDialog):
         app.connect_editor(self.editor)
         self.editor.setEnabled(False)
         splitter.addWidget(self.editor)
+        splitter.handle(1).setToolTip("Drag to resize the table and editor")
         splitter.setSizes([350, 850])
         self.table.selectionModel().currentRowChanged.connect(self.selected)
         if self.model.rowCount():

@@ -4,8 +4,8 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout,
-                               QLabel, QLineEdit, QListView, QPlainTextEdit, QPushButton,
+from PySide6.QtWidgets import (QComboBox, QFrame, QGroupBox, QHBoxLayout,
+                               QLabel, QLineEdit, QTreeView, QPlainTextEdit, QPushButton,
                                QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from ..app_utils.cards import Card
@@ -31,6 +31,7 @@ class CardEditor(QWidget):
         self.active = True
         self.data, self.source = {}, ""
         self.sentences, self.audio_groups = [], []
+        self.sentence_groups, self.audio_sections = [], {}
         self.generators, self.selectors = {}, {}
         self.pending = set()
         layout = QVBoxLayout(self)
@@ -55,7 +56,11 @@ class CardEditor(QWidget):
         self.special = QLabel()
         self.special.setWordWrap(True)
         self.special.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.special.hide()
+        self.special.setFrameShape(QFrame.Shape.StyledPanel)
+        self.special.setContentsMargins(3, 2, 3, 2)
+        self.special.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        # Reserve notes space for every card, matching the dictionary tags area.
+        self.special.setMinimumHeight(self.special.fontMetrics().lineSpacing() * 2 + 6)
         layout.addWidget(self.special)
         self.definition = QPlainTextEdit()
         self.definition.setPlaceholderText(lang.definition_text_placeholder)
@@ -115,8 +120,12 @@ class CardEditor(QWidget):
         self.audio_query.setAccessibleName(lang.audio_search_entry_text)
         layout.addWidget(self.audio_query)
         self.audio_model = QStandardItemModel(self)
-        self.audio_list = QListView()
+        self.audio_list = QTreeView()
         self.audio_list.setModel(self.audio_model)
+        self.audio_list.setHeaderHidden(True)
+        self.audio_list.setRootIsDecorated(False)
+        self.audio_list.setIndentation(0)
+        self.audio_list.setItemsExpandable(False)
         self.audio_list.doubleClicked.connect(self.preview_audio)
         self.audio_list.setMinimumHeight(55)
         self.audio_list.setMaximumHeight(95)
@@ -194,7 +203,6 @@ class CardEditor(QWidget):
         self.word.setText(data.get(F.word, ""))
         self.definition.setPlainText(data.get(F.definition, ""))
         self.special.setText(" ".join(data.get(F.special, [])))
-        self.special.setVisible(bool(self.special.text()))
         self.tags.setText(Card.get_str_dict_tags(data))
         self.sentence_query.setText(self.word.text())
         self.audio_query.setText(self.word.text())
@@ -207,30 +215,43 @@ class CardEditor(QWidget):
             item = self.sentence_layout.takeAt(0)
             item.widget().deleteLater()
         self.sentences.clear()
+        self.sentence_groups.clear()
         for sentence in data.get(F.sentences, []):
             if sentence.strip():
                 self.add_sentence(sentence, picked=self.saved_editor)
         self.add_sentence("")
         self.audio_model.clear()
         self.audio_groups.clear()
+        self.audio_sections.clear()
         self.audio_list.hide()
         self.play_button.hide()
         previous = additional.get(S.AUDIO_DATA, {})
         if previous:
             records = list(zip(previous[S.AUDIO_SRCS_TYPE], previous[S.AUDIO_SRCS], previous[S.AUDIO_SAVING_PATHS]))
-            self._add_audio_group("", records, [Path(record[2]).name for record in records], True, False)
+            self._add_audio_group(f"Saved audio: {self.word.text()}", records,
+                                  [Path(record[2]).name for record in records], True, False)
         links = data.get(F.audio_links, [])
         if links:
             parser = TypedParserName.split_full_name(source).name if source else ""
             info = TypedParserName(ParserType.web, f"dict! {parser}")
             records = [self.session.audio_record(self.word.text(), data, info, link) for link in links]
-            self._add_audio_group(info.full_name, records, ["" for _ in records], False, True)
+            self._add_audio_group(f"{info.full_name}: {self.word.text()}", records,
+                                  ["" for _ in records], False, True)
         self.status.clear()
         self.status.hide()
         if self.generators["audio"] is not None and self.word.text():
             self.load_audio(silent=True)
 
     def add_sentence(self, sentence, source="", picked=False):
+        if not self.sentence_groups or self.sentence_groups[-1][0] != source:
+            group = QGroupBox(source) if source else QWidget()
+            group.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            group_layout = QVBoxLayout(group)
+            group_layout.setContentsMargins(0, 0, 0, 0)
+            group_layout.setSpacing(0)
+            self.sentence_groups.append((source, group_layout))
+            self.sentence_layout.insertWidget(self.sentence_layout.count() - 1, group)
+        group_layout = self.sentence_groups[-1][1]
         row = QWidget()
         row.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         layout = QHBoxLayout(row)
@@ -253,7 +274,7 @@ class CardEditor(QWidget):
         check.setChecked(picked)
         highlight(picked)
         self.sentences.append((check, text))
-        self.sentence_layout.insertWidget(self.sentence_layout.count() - 1, row)
+        group_layout.addWidget(row)
 
     def choose_sentence(self, index):
         if 0 <= index < len(self.sentences):
@@ -311,7 +332,7 @@ class CardEditor(QWidget):
             for result in results:
                 records = [self.session.audio_record(word, data, result.parser_info, source)
                            for source, _ in result.result]
-                self._add_audio_group(result.parser_info.full_name, records,
+                self._add_audio_group(f"{result.parser_info.full_name}: {word}", records,
                                       [info for _, info in result.result], False, False)
             if not any(result.result for result in results) and not silent:
                 self.status.setText(self.lang.display_audio_getter_results_audio_not_found_message)
@@ -321,28 +342,43 @@ class CardEditor(QWidget):
 
     def _add_audio_group(self, label, records, descriptions, picked, default):
         added = []
-        existing = {tuple(self.audio_model.item(i).data()) for i in range(self.audio_model.rowCount())}
+        existing = {tuple(item.data()) for item in self.audio_items()}
+        section = self.audio_sections.get(label)
         for record, description in zip(records, descriptions):
             if tuple(record) in existing:
                 continue
-            item = QStandardItem(f"{label}: {description or Path(record[2]).name}")
+            if section is None:
+                section = QStandardItem(label)
+                section.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                self.audio_model.appendRow(section)
+                self.audio_sections[label] = section
+            item = QStandardItem(description or Path(record[2]).name)
             item.setEditable(False)
             item.setCheckable(True)
             item.setCheckState(Qt.CheckState.Checked if picked else Qt.CheckState.Unchecked)
             item.setData(record)
-            self.audio_model.appendRow(item)
+            section.appendRow(item)
             added.append(record)
             existing.add(tuple(record))
         if added:
             self.audio_groups.append((default, added))
             self.audio_list.show()
+            self.audio_list.expand(section.index())
             self.play_button.show()
             if not self.audio_list.currentIndex().isValid():
-                self.audio_list.setCurrentIndex(self.audio_model.index(0, 0))
+                self.audio_list.setCurrentIndex(section.child(0).index())
+
+    def audio_items(self):
+        for i in range(self.audio_model.rowCount()):
+            section = self.audio_model.item(i)
+            for j in range(section.rowCount()):
+                yield section.child(j)
 
     def preview_audio(self, index):
         if index.isValid():
-            self.previewRequested.emit(self.audio_model.itemFromIndex(index).data())
+            record = self.audio_model.itemFromIndex(index).data()
+            if record is not None:
+                self.previewRequested.emit(record)
 
     def draft(self):
         data = copy.deepcopy(self.data)
@@ -357,8 +393,8 @@ class CardEditor(QWidget):
     def collect(self, auto_audio=True):
         data = self.draft()
         data[F.sentences] = [text.toPlainText().strip() or data[F.word] for check, text in self.sentences if check.isChecked()]
-        explicit = [self.audio_model.item(i).data() for i in range(self.audio_model.rowCount())
-                    if self.audio_model.item(i).checkState() == Qt.CheckState.Checked]
+        explicit = [item.data() for item in self.audio_items()
+                    if item.checkState() == Qt.CheckState.Checked]
         records = self.session.choose_audio(data, explicit, self.audio_groups) if auto_audio else explicit
         data[S.ADDITIONAL_DATA][S.AUDIO_DATA] = {
             S.AUDIO_SRCS_TYPE: [record[0] for record in records],

@@ -28,7 +28,12 @@ def image_plugin(tmp_path, monkeypatch):
         package.__path__ = [str(target)]
         monkeypatch.setitem(sys.modules, name, package)
         modules.append(name)
-        return importlib.import_module(name + ".main")
+        module = importlib.import_module(name + ".main")
+        if provider == "google":
+            # HTTP parser tests must not start a live browser. Browser rendering
+            # has separate integration and live acceptance tests.
+            module.config["browser_fallback"] = False
+        return module
     yield load
     for name in modules:
         sys.modules.pop(name + ".main", None)
@@ -153,7 +158,7 @@ def test_google_result_links_and_thumbnail_fallback(image_plugin, monkeypatch):
 
 
 @pytest.mark.parametrize("provider", ["google", "gettyimages"])
-def test_real_image_plugin_through_qt_preview_selection_and_save(window, qtbot, image_plugin, monkeypatch, provider):
+def test_image_plugin_through_qt_with_mocked_http(window, qtbot, image_plugin, monkeypatch, provider):
     from src.app_utils.image_utils import ImageSearch
     plugin = image_plugin(provider)
     base = "https://media.gettyimages.com" if provider == "gettyimages" else "https://images.example.test"
@@ -242,3 +247,77 @@ def test_image_dialog_retries_failed_provider_and_clears_error(window, qtbot, im
     assert dialog.list.count() == 1
     assert not dialog.status.text()
     dialog.accept()
+
+
+def test_google_does_not_return_its_own_branding_as_search_images(image_plugin, monkeypatch):
+    plugin = image_plugin("google")
+    html = '<img src="https://www.gstatic.com/images/branding/googleg_gradient/svg/googleg_gradient_standard_48px.svg">'
+    monkeypatch.setattr(plugin.requests, "get", Mock(return_value=response(html)))
+    result = wrapped(plugin).get(2, word="ellipse")[0]
+    assert not result.result
+    assert result.error_message
+
+
+def test_google_uses_browser_results_with_existing_batch_protocol(image_plugin, monkeypatch):
+    from types import ModuleType
+    plugin = image_plugin("google")
+    plugin.config["browser_fallback"] = True
+    html = '<a href="/httpservice/retry/enablejs">Enable JavaScript</a>'
+    monkeypatch.setattr(plugin.requests, "get", Mock(return_value=response(html)))
+    browser = ModuleType(plugin.__package__ + ".browser")
+    browser.rendered_images = Mock(return_value=(["https://example.test/one.png", "https://example.test/two.png"], ""))
+    monkeypatch.setitem(sys.modules, browser.__name__, browser)
+    assert drain(wrapped(plugin), 1, word="ellipse") == ["https://example.test/one.png", "https://example.test/two.png"]
+    browser.rendered_images.assert_called_once_with("ellipse", plugin.config["browser_timeout"])
+
+
+def test_google_rate_limit_does_not_launch_browser(image_plugin, monkeypatch):
+    plugin = image_plugin("google")
+    plugin.config["browser_fallback"] = True
+    monkeypatch.setattr(plugin.requests, "get", Mock(return_value=response("", 429)))
+    result = wrapped(plugin).get(1, word="ellipse")[0]
+    assert not result.result
+    assert "HTTP 429" in result.error_message
+
+
+def test_google_prefers_rendered_originals_over_http_previews(image_plugin, monkeypatch):
+    from types import ModuleType
+    plugin = image_plugin("google")
+    plugin.config["browser_fallback"] = True
+    html = '<img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:small">'
+    monkeypatch.setattr(plugin.requests, "get", Mock(return_value=response(html)))
+    browser = ModuleType(plugin.__package__ + ".browser")
+    browser.rendered_images = Mock(return_value=(["https://example.test/original.png"], ""))
+    monkeypatch.setitem(sys.modules, browser.__name__, browser)
+    assert drain(wrapped(plugin), 1) == ["https://example.test/original.png"]
+    browser.rendered_images.assert_called_once()
+
+
+def test_google_parses_recorded_successful_search_response(image_plugin, monkeypatch):
+    plugin = image_plugin("google")
+    fixtures = Path(__file__).parent / "fixtures"
+    html = (fixtures / "google_images_results.html").read_text()
+    expected = json.loads((fixtures / "google_images_urls.json").read_text())
+    monkeypatch.setattr(plugin.requests, "get", Mock(return_value=response(html)))
+    assert drain(wrapped(plugin), 2, word="ellipse") == expected
+
+
+def test_google_reads_embedded_metadata_from_recorded_results(image_plugin, monkeypatch):
+    plugin = image_plugin("google")
+    fixtures = Path(__file__).parent / "fixtures"
+    html = (fixtures / "google_images_escaped.html").read_text()
+    expected = json.loads((fixtures / "google_images_escaped_urls.json").read_text())
+    monkeypatch.setattr(plugin.requests, "get", Mock(return_value=response(html)))
+    assert drain(wrapped(plugin), 2, word="test") == expected
+
+
+@pytest.mark.parametrize("escape_depth", [1, 2])
+def test_google_reads_escaped_image_tuples(image_plugin, monkeypatch, escape_depth):
+    plugin = image_plugin("google")
+    url = "https://example.test/image.jpg?size=large&width=1000"
+    metadata = json.dumps([url, 1000, 800])
+    for _ in range(escape_depth):
+        metadata = json.dumps(metadata)
+    html = f"<script>window.metadata = {metadata};</script>"
+    monkeypatch.setattr(plugin.requests, "get", Mock(return_value=response(html)))
+    assert drain(wrapped(plugin), 2, word="test") == [url]

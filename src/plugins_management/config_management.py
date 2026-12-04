@@ -3,7 +3,41 @@ import os
 from abc import ABC, abstractmethod, abstractproperty
 from collections import UserDict
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import ClassVar, Optional, Sequence, Type, Union, final
+
+from ..consts.paths import PLUGINS_DIR, PLUGIN_CONFIGS_DIR
+
+
+def config_file_path(config_location, filename="config.json"):
+    """Keep the plugin API while storing its settings outside the source tree."""
+    original = Path(config_location).resolve() / filename
+    try:
+        relative = original.relative_to(PLUGINS_DIR.resolve())
+    except ValueError:
+        # Application and chain configs already specify their own directories.
+        return original
+    destination = PLUGIN_CONFIGS_DIR / relative
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if original.is_file():
+        if not destination.exists():
+            original.replace(destination)
+        elif original.read_bytes() == destination.read_bytes():
+            original.unlink()
+        else:
+            # Centralized settings take precedence. Keep conflicting old values
+            # alongside them rather than overwrite either version.
+            backup = destination.with_name(destination.stem + ".legacy" + destination.suffix)
+            number = 1
+            while backup.exists():
+                if backup.read_bytes() == original.read_bytes():
+                    original.unlink()
+                    break
+                backup = destination.with_name(f"{destination.stem}.legacy-{number}{destination.suffix}")
+                number += 1
+            else:
+                original.replace(backup)
+    return destination
 
 
 class Config(UserDict):
@@ -133,7 +167,7 @@ class LoadableConfig(LoadableConfigProtocol):
                                              initial_value={})
         self.custom_json_encoder = custom_json_encoder
         self.custom_json_decoder = custom_json_decoder
-        self._conf_file_path = os.path.join(config_location, _config_file_name)
+        self._conf_file_path = str(config_file_path(config_location, _config_file_name))
         self.load()
 
     def load(self) -> Optional[Config.SchemeCheckResults]:
@@ -151,5 +185,6 @@ class LoadableConfig(LoadableConfigProtocol):
         return self.validate_config(self.data, self.validation_scheme)
 
     def save(self) -> None:
+        Path(self._conf_file_path).parent.mkdir(parents=True, exist_ok=True)
         with open(self._conf_file_path, "w", encoding=LoadableConfig.ENCODING) as conf_file:
             json.dump(self.data, conf_file, indent=4, cls=self.custom_json_encoder)

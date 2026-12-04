@@ -13,6 +13,12 @@ from .consts import _HEADERS, _PLUGIN_NAME
 _PLAY_MP3 = re.compile(r"\bPlay\s*\(\s*[^,]+,\s*(['\"])(.*?)\1\s*,", re.DOTALL)
 
 
+def needs_verification(soup):
+    title = soup.title.get_text(strip=True).lower() if soup.title else ""
+    return bool(soup.select_one("#challenge-form, #cf-challenge-running, #challenge-running")
+                or title.startswith(("just a moment", "attention required!")))
+
+
 def get_forvo_page(url: str, timeout: int | float = 1) -> tuple[Optional[BeautifulSoup], str]:
     try:
         response = requests.get(url, headers=_HEADERS, timeout=timeout)
@@ -30,8 +36,7 @@ def get_forvo_page(url: str, timeout: int | float = 1) -> tuple[Optional[Beautif
         return None, f"[{_PLUGIN_NAME}] Couldn't decode page as UTF-8: {exc}"
 
     soup = BeautifulSoup(content, "html.parser")
-    title = soup.title.get_text(strip=True).lower() if soup.title else ""
-    if soup.select_one("#challenge-form") or title.startswith(("just a moment", "attention required!")):
+    if needs_verification(soup):
         return None, f"[{_PLUGIN_NAME}] Forvo returned a browser verification page instead of pronunciations."
     return soup, ""
 

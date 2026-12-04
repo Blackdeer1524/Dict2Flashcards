@@ -35,6 +35,8 @@ THEMES_DIR = PLUGINS_DIR / "themes"
 
 CONFIGURATIONS_DIR = ROOT_DIR / "configurations"
 os.makedirs(CONFIGURATIONS_DIR, exist_ok=True)
+PLUGIN_CONFIGS_DIR = CONFIGURATIONS_DIR / "plugins"
+os.makedirs(PLUGIN_CONFIGS_DIR, exist_ok=True)
 HISTORY_FILE_PATH = CONFIGURATIONS_DIR / "history.json"
 CONFIG_FILE_PATH = CONFIGURATIONS_DIR / "config.json"
 CHAIN_DATA_DIR = CONFIGURATIONS_DIR / "chaining_data"

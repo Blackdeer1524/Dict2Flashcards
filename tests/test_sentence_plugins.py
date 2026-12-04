@@ -219,3 +219,48 @@ def test_failed_sentence_fetch_can_be_retried(window, qtbot, sentence_plugin, mo
     assert window.editor.sentences[-1][1].toPlainText() == "Recovered sentence."
     assert window.editor.status.isHidden()
     assert request.call_count == 2
+
+
+def test_llm_prompt_returns_one_prompt_and_rebuilds_for_another_definition(sentence_plugin, monkeypatch):
+    plugin = sentence_plugin("llm_prompt")
+    plugin.config["sentence_count"] = 3
+    # Prompt preparation must work without contacting any provider.
+    request = Mock(side_effect=AssertionError("Unexpected HTTP request"))
+    monkeypatch.setattr("requests.get", request)
+    generator = wrapped(plugin)
+    definition = "the land along the edge of a river"
+    data = {"word": "bank", "definition": definition}
+    result = generator.get(10, word=" bank ", card_data=data)[0]
+    assert not result.error_message and len(result.result) == 1
+    prompt = result.result[0]
+    assert 'Target word: "bank"' in prompt
+    assert f"Definition: {definition}" in prompt
+    assert "Write 3 natural example sentences" in prompt
+    assert generator.get(1, word=" bank ", card_data=data) is None
+    new_definition = "a financial institution"
+    replacement = generator.get(1, word="bank", card_data={"definition": new_definition})[0].result[0]
+    assert new_definition in replacement and definition not in replacement
+    assert data == {"word": "bank", "definition": definition}
+    request.assert_not_called()
+
+
+@pytest.mark.parametrize("word,definition", [("", "a meaning"), ("bank", ""), ("bank", "  ")])
+def test_llm_prompt_requires_a_word_and_specific_definition(sentence_plugin, word, definition):
+    result = wrapped(sentence_plugin("llm_prompt")).get(1, word=word, card_data={"definition": definition})[0]
+    assert not result.result and result.error_message
+
+
+def test_llm_prompt_uses_edited_definition_in_sentence_panel(window, qtbot, sentence_plugin):
+    plugin = sentence_plugin("llm_prompt")
+    window.session.generators["sentence"] = wrapped(plugin)
+    window.editor.update_parsers()
+    window.editor.definition.setPlainText("the land along the edge of a river")
+    window.editor.sentence_query.setText("bank")
+    window.editor.load_sentences()
+    qtbot.waitUntil(lambda: not window.jobs.busy)
+    prompt = window.editor.sentences[-1][1].toPlainText()
+    assert 'Target word: "bank"' in prompt
+    assert "Definition: the land along the edge of a river" in prompt
+    window.editor.choose_sentence(len(window.editor.sentences) - 1)
+    assert window.editor.collect(auto_audio=False)["examples"] == [prompt]
+    assert not window.reported_errors

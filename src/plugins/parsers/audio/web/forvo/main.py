@@ -17,11 +17,21 @@ language_code
 timeout
     Request timeout in seconds.
     default value: 1
+
+browser_fallback
+    Open the bundled Qt browser when Forvo requires verification or JavaScript.
+    default value: true
+
+browser_timeout
+    Maximum seconds for browser search, including manual verification.
+    default value: 120
 """
 
 _VALIDATION_SCHEME = {
     "language_code": ("en", [str], []),
     "timeout": (1, [int, float], []),
+    "browser_fallback": (True, [bool], []),
+    "browser_timeout": (120, [int, float], []),
 }
 
 config = config_management.LoadableConfig(config_location=_PLUGIN_LOCATION,
@@ -83,13 +93,15 @@ def get(word: str, card_data: dict) -> parsers_return_types.AUDIO_SCRAPPER_RETUR
     cached = CACHED_RESULT.get(key)
     if cached is None:
         soup, error = get_forvo_page(f"https://forvo.com/word/{quote(word, safe='')}/", timeout=config["timeout"])
-        if error:
-            return [], error
-        if soup is None:
-            return [], f"[{_PLUGIN_NAME}] No pronunciation page returned."
-        records, error = _pronunciations(soup, language)
+        records = []
+        if soup is not None and not error:
+            records, error = _pronunciations(soup, language)
+        if (not records and config["browser_fallback"]
+                and not any(status in error for status in ("HTTP 404", "HTTP 429"))):
+            from .browser import rendered_pronunciations
+            records, error = rendered_pronunciations(word, language, config["browser_timeout"])
         if not records:
-            return [], error
+            return [], error or f"[{_PLUGIN_NAME}] No pronunciation page returned."
         cached = (tuple(records), error)
         CACHED_RESULT[key] = cached
     records, error = cached
